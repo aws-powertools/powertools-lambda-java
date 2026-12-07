@@ -8,9 +8,6 @@
 #   - cron: 09:00AM  
 #   - push
 #   - workflow_dispatch
-#
-# Secrets:
-#   - Security.SCORECARD_TOKEN
 
 on:
   branch_protection_rule:
@@ -29,7 +26,6 @@ jobs:
   analysis:
     name: Scorecard analysis
     runs-on: ubuntu-latest
-    environment: Security
     permissions:
       contents: read        # checkout repository
       security-events: write  # upload SARIF results
@@ -45,7 +41,6 @@ jobs:
           results_file: results.sarif
           results_format: sarif
           publish_results: true 
-          repo_token: ${{ secrets.SCORECARD_TOKEN }}
       - name: Upload Results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
