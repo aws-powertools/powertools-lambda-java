@@ -4,8 +4,100 @@
 <a name="unreleased"></a>
 # Unreleased
 
+
+<a name="v2.12.0"></a>
+## [v2.12.0] - 2026-12-08
+## Bug Fixes
+
+* **batch:** make batch failure tracking thread-safe for parallel processing ([#2735](https://github.com/aws-powertools/powertools-lambda-java/issues/2735))
+* **batch:** use thread-safe collection in `MultiThreadMDC` ([#2717](https://github.com/aws-powertools/powertools-lambda-java/issues/2717))
+* **kafka:** trust declared Avro types under Avro 1.12.2 class allowlist ([#2688](https://github.com/aws-powertools/powertools-lambda-java/issues/2688))
+* **logging:** do not lower verbosity from TRACE to DEBUG during log sampling ([#2726](https://github.com/aws-powertools/powertools-lambda-java/issues/2726)) ([#2763](https://github.com/aws-powertools/powertools-lambda-java/issues/2763))
+* **validation:** respect schema version set in ValidationConfig ([#2677](https://github.com/aws-powertools/powertools-lambda-java/issues/2677))
+
+## Documentation
+
+* exclude tooling files from the published docs site ([#2740](https://github.com/aws-powertools/powertools-lambda-java/issues/2740))
+
+## Features
+
+* Support CRaC and priming of powertools logging ([#2605](https://github.com/aws-powertools/powertools-lambda-java/issues/2605))
+
 ## Maintenance
 
+* bump gitpython from 3.1.62 to 3.2.1 in /docs ([#2714](https://github.com/aws-powertools/powertools-lambda-java/issues/2714))
+* bump aws-actions/configure-aws-credentials from 6.3.0 to 6.3.1 ([#2771](https://github.com/aws-powertools/powertools-lambda-java/issues/2771))
+* bump org.graalvm.buildtools:native-maven-plugin ([#2777](https://github.com/aws-powertools/powertools-lambda-java/issues/2777))
+* bump graalvm/setup-graalvm from 1.6.10 to 1.6.11 ([#2778](https://github.com/aws-powertools/powertools-lambda-java/issues/2778))
+* bump org.jacoco:jacoco-maven-plugin from 0.8.14 to 0.8.15 ([#2701](https://github.com/aws-powertools/powertools-lambda-java/issues/2701))
+* bump aws.sdk.version from 2.56.0 to 2.59.0 ([#2753](https://github.com/aws-powertools/powertools-lambda-java/issues/2753))
+* bump io.github.ascopes:protobuf-maven-plugin ([#2754](https://github.com/aws-powertools/powertools-lambda-java/issues/2754))
+* bump at.yawk.lz4:lz4-java from 1.11.4 to 1.14.0 ([#2756](https://github.com/aws-powertools/powertools-lambda-java/issues/2756))
+* bump actions/setup-java from 6.2.0 to 6.3.0 ([#2757](https://github.com/aws-powertools/powertools-lambda-java/issues/2757))
+* bump release-drafter/release-drafter from 7.10.0 to 7.11.0 ([#2760](https://github.com/aws-powertools/powertools-lambda-java/issues/2760))
+* bump ossf/scorecard-action from 2.5.0 to 2.6.0 ([#2768](https://github.com/aws-powertools/powertools-lambda-java/issues/2768))
+* bump sam/build-java25 ([#2772](https://github.com/aws-powertools/powertools-lambda-java/issues/2772))
+* bump aws-actions/configure-aws-credentials from 6.3.1 to 6.3.2 ([#2774](https://github.com/aws-powertools/powertools-lambda-java/issues/2774))
+* bump squidfunk/mkdocs-material in /docs ([#2716](https://github.com/aws-powertools/powertools-lambda-java/issues/2716))
+* bump github/codeql-action/upload-sarif from 4.39.4 to 4.39.5 ([#2770](https://github.com/aws-powertools/powertools-lambda-java/issues/2770))
+* bump github/codeql-action/upload-sarif from 4.39.3 to 4.39.4 ([#2765](https://github.com/aws-powertools/powertools-lambda-java/issues/2765))
+* bump graalvm/setup-graalvm from 1.6.8 to 1.6.10 ([#2766](https://github.com/aws-powertools/powertools-lambda-java/issues/2766))
+* bump actions/dependency-review-action from 5.0.0 to 5.0.1 ([#2767](https://github.com/aws-powertools/powertools-lambda-java/issues/2767))
+* bump squidfunk/mkdocs-material in /docs ([#2764](https://github.com/aws-powertools/powertools-lambda-java/issues/2764))
+* bump software.amazon.awssdk:bom from 2.54.6 to 2.57.13 ([#2752](https://github.com/aws-powertools/powertools-lambda-java/issues/2752))
+* bump aws.xray.recorder.version from 2.21.1 to 2.21.2 ([#2745](https://github.com/aws-powertools/powertools-lambda-java/issues/2745))
+* bump squidfunk/mkdocs-material in /docs ([#2749](https://github.com/aws-powertools/powertools-lambda-java/issues/2749))
+* bump actions/setup-java from 6.1.0 to 6.2.0 ([#2748](https://github.com/aws-powertools/powertools-lambda-java/issues/2748))
+* bump github/codeql-action/upload-sarif from 4.39.1 to 4.39.3 ([#2747](https://github.com/aws-powertools/powertools-lambda-java/issues/2747))
+* bump soupsieve from 2.9 to 4.0 in /docs ([#2751](https://github.com/aws-powertools/powertools-lambda-java/issues/2751))
+* bump org.apache.commons:commons-lang3 from 3.20.0 to 3.21.0 ([#2703](https://github.com/aws-powertools/powertools-lambda-java/issues/2703))
+* bump com.fasterxml.jackson:jackson-bom from 2.22.3 to 2.22.4 ([#2738](https://github.com/aws-powertools/powertools-lambda-java/issues/2738))
+* bump aws.sdk.version from 2.55.11 to 2.57.8 ([#2737](https://github.com/aws-powertools/powertools-lambda-java/issues/2737))
+* bump com.amazonaws:amazon-sqs-java-extended-client-lib ([#2709](https://github.com/aws-powertools/powertools-lambda-java/issues/2709))
+* bump software.amazon.awssdk:bom from 2.54.6 to 2.57.3 ([#2715](https://github.com/aws-powertools/powertools-lambda-java/issues/2715))
+* bump sam/build-java25 ([#2707](https://github.com/aws-powertools/powertools-lambda-java/issues/2707))
+* bump sam/build-java25 ([#2734](https://github.com/aws-powertools/powertools-lambda-java/issues/2734))
+* bump org.mockito:mockito-junit-jupiter from 5.23.0 to 5.24.0 ([#2702](https://github.com/aws-powertools/powertools-lambda-java/issues/2702))
+* bump org.apache.commons:commons-lang3 from 3.21.0 to 3.22.0 ([#2776](https://github.com/aws-powertools/powertools-lambda-java/issues/2776))
+* bump graalvm/setup-graalvm from 1.6.7 to 1.6.8 ([#2719](https://github.com/aws-powertools/powertools-lambda-java/issues/2719))
+* bump github/codeql-action/upload-sarif from 4.39.0 to 4.39.1 ([#2713](https://github.com/aws-powertools/powertools-lambda-java/issues/2713))
+* bump aws.sdk.version from 2.55.14 to 2.56.0 ([#2700](https://github.com/aws-powertools/powertools-lambda-java/issues/2700))
+* bump org.codehaus.mojo:exec-maven-plugin from 3.6.3 to 3.8.0 ([#2775](https://github.com/aws-powertools/powertools-lambda-java/issues/2775))
+* bump github/codeql-action/upload-sarif from 4.38.3 to 4.39.0 ([#2705](https://github.com/aws-powertools/powertools-lambda-java/issues/2705))
+* bump actions/setup-java from 6.0.1 to 6.1.0 ([#2706](https://github.com/aws-powertools/powertools-lambda-java/issues/2706))
+* bump wiremock.version from 4.0.0-beta.39 to 4.0.0-beta.40 ([#2689](https://github.com/aws-powertools/powertools-lambda-java/issues/2689))
+* bump aws.sdk.version from 2.55.11 to 2.55.14 ([#2690](https://github.com/aws-powertools/powertools-lambda-java/issues/2690))
+* bump org.apache.maven.plugins:maven-artifact-plugin ([#2691](https://github.com/aws-powertools/powertools-lambda-java/issues/2691))
+* bump release-drafter/release-drafter from 7.9.0 to 7.10.0 ([#2693](https://github.com/aws-powertools/powertools-lambda-java/issues/2693))
+* bump actions/upload-artifact from 7.0.1 to 7.0.2 ([#2694](https://github.com/aws-powertools/powertools-lambda-java/issues/2694))
+* bump github/codeql-action/upload-sarif from 4.38.2 to 4.38.3 ([#2695](https://github.com/aws-powertools/powertools-lambda-java/issues/2695))
+* bump actions/download-artifact from 8.0.1 to 8.0.2 ([#2696](https://github.com/aws-powertools/powertools-lambda-java/issues/2696))
+* bump ossf/scorecard-action from 2.4.4 to 2.5.0 ([#2698](https://github.com/aws-powertools/powertools-lambda-java/issues/2698))
+* bump sam/build-java25 ([#2699](https://github.com/aws-powertools/powertools-lambda-java/issues/2699))
+* bump at.yawk.lz4:lz4-java in /powertools-kafka ([#2683](https://github.com/aws-powertools/powertools-lambda-java/issues/2683))
+* bump at.yawk.lz4:lz4-java in /examples/powertools-examples-kafka ([#2679](https://github.com/aws-powertools/powertools-lambda-java/issues/2679))
+* bump aws.sdk.version from 2.54.6 to 2.55.11 ([#2680](https://github.com/aws-powertools/powertools-lambda-java/issues/2680))
+* bump mockito.version from 5.23.0 to 5.24.0 ([#2681](https://github.com/aws-powertools/powertools-lambda-java/issues/2681))
+* bump org.apache.maven.plugins:maven-jar-plugin ([#2682](https://github.com/aws-powertools/powertools-lambda-java/issues/2682))
+* bump aws.sdk.version from 2.54.6 to 2.55.11 ([#2672](https://github.com/aws-powertools/powertools-lambda-java/issues/2672))
+* bump slf4j.version from 2.0.17 to 2.0.20 ([#2674](https://github.com/aws-powertools/powertools-lambda-java/issues/2674))
+* bump org.yaml:snakeyaml from 2.6 to 2.7 ([#2675](https://github.com/aws-powertools/powertools-lambda-java/issues/2675))
+* bump org.junit:junit-bom from 5.14.0 to 6.1.3 ([#2618](https://github.com/aws-powertools/powertools-lambda-java/issues/2618))
+* bump sam/build-java25 ([#2669](https://github.com/aws-powertools/powertools-lambda-java/issues/2669))
+* bump io.github.ascopes:protobuf-maven-plugin from 3.10.3 to 5.1.11 ([#2662](https://github.com/aws-powertools/powertools-lambda-java/issues/2662))
+* bump org.apache.kafka:kafka-clients from 4.2.0 to 4.3.1 ([#2659](https://github.com/aws-powertools/powertools-lambda-java/issues/2659))
+* **ci:** run GraalVM native tests on GraalVM 25 and upgrade native-maven-plugin to 1.1.14 ([#2684](https://github.com/aws-powertools/powertools-lambda-java/issues/2684))
+* **ci:** allow native-maven-plugin and junit licenses in dependency review ([#2686](https://github.com/aws-powertools/powertools-lambda-java/issues/2686))
+* **ci:** rebuild changelog ([#2668](https://github.com/aws-powertools/powertools-lambda-java/issues/2668))
+* **deps:** upgrade json-schema-validator to 2.x in validation utility ([#2671](https://github.com/aws-powertools/powertools-lambda-java/issues/2671))
+
+## BREAKING CHANGE
+
+ValidationConfig, ValidationUtils and [@Validation](https://github.com/Validation) expose
+the renamed json-schema-validator 2.x types. In the ValidationException
+JSON (also the API Gateway 400 body), keyword replaces type and code,
+and message no longer starts with the instance location.
+SchemaException replaces JsonSchemaException.
 
 
 <a name="v2.11.0"></a>
@@ -1083,11 +1175,11 @@
 * **docs:** use free fair gradle aspect plugin ([#679](https://github.com/aws-powertools/powertools-lambda-java/issues/679))
 
 
-<a name="v1.10.0"></a>
-## [v1.10.0] - 2021-12-27
-
 <a name="v1.9.1"></a>
 ## [v1.9.1] - 2021-12-27
+
+<a name="v1.10.0"></a>
+## [v1.10.0] - 2021-12-27
 ## Bug Fixes
 
 * support batch size greater than 10 processing ([#667](https://github.com/aws-powertools/powertools-lambda-java/issues/667))
@@ -1447,7 +1539,8 @@
 * Merge pull request [#1](https://github.com/aws-powertools/powertools-lambda-java/issues/1) from stevehouel/master
 
 
-[Unreleased]: https://github.com/aws-powertools/powertools-lambda-java/compare/v2.11.0...HEAD
+[Unreleased]: https://github.com/aws-powertools/powertools-lambda-java/compare/v2.12.0...HEAD
+[v2.12.0]: https://github.com/aws-powertools/powertools-lambda-java/compare/v2.11.0...v2.12.0
 [v2.11.0]: https://github.com/aws-powertools/powertools-lambda-java/compare/v2.10.0...v2.11.0
 [v2.10.0]: https://github.com/aws-powertools/powertools-lambda-java/compare/v2.9.0...v2.10.0
 [v2.9.0]: https://github.com/aws-powertools/powertools-lambda-java/compare/v2.8.0...v2.9.0
@@ -1481,9 +1574,9 @@
 [v1.11.0]: https://github.com/aws-powertools/powertools-lambda-java/compare/v1.10.3...v1.11.0
 [v1.10.3]: https://github.com/aws-powertools/powertools-lambda-java/compare/v1.10.2...v1.10.3
 [v1.10.2]: https://github.com/aws-powertools/powertools-lambda-java/compare/v1.10.1...v1.10.2
-[v1.10.1]: https://github.com/aws-powertools/powertools-lambda-java/compare/v1.10.0...v1.10.1
-[v1.10.0]: https://github.com/aws-powertools/powertools-lambda-java/compare/v1.9.1...v1.10.0
-[v1.9.1]: https://github.com/aws-powertools/powertools-lambda-java/compare/v1.9.0...v1.9.1
+[v1.10.1]: https://github.com/aws-powertools/powertools-lambda-java/compare/v1.9.1...v1.10.1
+[v1.9.1]: https://github.com/aws-powertools/powertools-lambda-java/compare/v1.10.0...v1.9.1
+[v1.10.0]: https://github.com/aws-powertools/powertools-lambda-java/compare/v1.9.0...v1.10.0
 [v1.9.0]: https://github.com/aws-powertools/powertools-lambda-java/compare/v1.8.3...v1.9.0
 [v1.8.3]: https://github.com/aws-powertools/powertools-lambda-java/compare/v1.8.2...v1.8.3
 [v1.8.2]: https://github.com/aws-powertools/powertools-lambda-java/compare/v1.8.1...v1.8.2
