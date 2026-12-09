@@ -12,7 +12,7 @@
         <maven.compiler.target>17</maven.compiler.target>
         <aspectj.version>1.9.20.1</aspectj.version>
         <avro.version>1.12.2</avro.version>
-        <protobuf.version>4.35.0</protobuf.version>
+        <protobuf.version>4.36.2</protobuf.version>
     </properties>
 
     <dependencyManagement>
