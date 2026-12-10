@@ -1620,7 +1620,9 @@ Logback configuration is done in _logback.xml_ and the `LambdaJsonEncoder`:
 The `LambdaJsonEncoder` can be customized in different ways:
 
 #### Customising date format
-Utility by default emits `timestamp` field in the logs in format `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'` and in system default timezone.
+Utility by default emits `timestamp` field in the logs in format `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'` and in UTC, even when the JVM default timezone is different.
+Explicitly setting `timestampFormat` without `timestampFormatTimezoneId` uses the system default timezone, even when the configured pattern matches the default.
+An explicit `timestampFormatTimezoneId` takes precedence regardless of the order of the settings.
 If you need to customize format and timezone, you can change use the following:
 
 ```xml
