@@ -1,5 +1,5 @@
 # Use the official AWS SAM base image for Java 25
-FROM public.ecr.aws/sam/build-java25@sha256:7661acdc654c104d80c9481dbfcd6ce02b37118298dcf86cfd8e8dd468b82d4f
+FROM public.ecr.aws/sam/build-java25@sha256:f7890d8951696c57f550a814eaab3d5a8e1b21d4fa94fc5be59b19851d95fd1e
 
 # Install GraalVM dependencies
 RUN curl -4 -L https://download.oracle.com/graalvm/25/latest/graalvm-jdk-25_linux-x64_bin.tar.gz | tar -xvz
