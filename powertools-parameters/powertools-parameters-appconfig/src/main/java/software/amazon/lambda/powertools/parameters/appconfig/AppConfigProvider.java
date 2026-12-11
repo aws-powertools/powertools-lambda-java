@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.services.appconfigdata.AppConfigDataClient;
+import software.amazon.awssdk.services.appconfigdata.model.BadRequestException;
 import software.amazon.awssdk.services.appconfigdata.model.GetLatestConfigurationRequest;
 import software.amazon.awssdk.services.appconfigdata.model.GetLatestConfigurationResponse;
 import software.amazon.awssdk.services.appconfigdata.model.StartConfigurationSessionRequest;
@@ -37,6 +38,11 @@ import software.amazon.lambda.powertools.parameters.transform.TransformationMana
  * establish a session for each key we wish to retrieve, and then poll the session for the latest
  * value when the user re-requests it. This means we must hold a keyed set of session tokens
  * and values.
+ * <p>
+ * AppConfig sessions do not live forever: a session token expires when it has not been used for a while
+ * (or when the service otherwise rejects it). When that happens, the provider transparently starts a fresh
+ * session for the key, so that long-running environments (Provisioned Concurrency, SnapStart, ...) keep
+ * retrieving values.
  *
  * @see <a href="https://docs.powertools.aws.dev/lambda/java/utilities/parameters/">Parameters provider documentation</a>
  * @see <a href="https://docs.aws.amazon.com/appconfig/latest/userguide/appconfig-working.html">AppConfig documentation</a>
@@ -73,10 +79,33 @@ public class AppConfigProvider extends BaseProvider {
      */
     @Override
     protected String getValue(String key) {
+        EstablishedSession establishedSession = establishedSessions.getOrDefault(key, null);
+        try {
+            return getConfiguration(key, establishedSession);
+        } catch (BadRequestException e) {
+            if (establishedSession == null) {
+                // The token has just been issued by startConfigurationSession, so there is no stale session to recover from.
+                throw e;
+            }
+            // AppConfig rejected the token of the session we cached for this key: the session has expired or is
+            // no longer valid. Forget it and start a fresh session, so that this and subsequent calls keep working.
+            establishedSessions.remove(key, establishedSession);
+            return getConfiguration(key, null);
+        }
+    }
+
+    /**
+     * Poll AppConfig for the latest configuration of the given key, using the session we already established for
+     * that key if there is one, or starting a new configuration session otherwise.
+     *
+     * @param key                key of the parameter. This ties back to AppConfig's 'profile' concept
+     * @param establishedSession the session previously established for the key, or null to start a new session
+     * @return the value of the parameter identified by the key
+     */
+    private String getConfiguration(String key, EstablishedSession establishedSession) {
         // Start a configuration session if we don't already have one for the key requested
         // so that we can the initial token. If we already have a session, we can take
         // the next request token from there.
-        EstablishedSession establishedSession = establishedSessions.getOrDefault(key, null);
         String sessionToken = establishedSession != null ? establishedSession.nextSessionToken
                 : client.startConfigurationSession(StartConfigurationSessionRequest.builder()
                         .applicationIdentifier(this.application)
