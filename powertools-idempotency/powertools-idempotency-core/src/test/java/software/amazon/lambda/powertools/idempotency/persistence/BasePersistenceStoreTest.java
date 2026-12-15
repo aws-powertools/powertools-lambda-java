@@ -165,6 +165,115 @@ class BasePersistenceStoreTest {
     }
 
     @Test
+    void saveInProgress_jmespath_emptyString_shouldThrowException() throws JsonProcessingException {
+        persistenceStore.configure(IdempotencyConfig.builder()
+                .withEventKeyJMESPath("id")
+                .withThrowOnNoIdempotencyKey(true) // should throw
+                .build(), "");
+
+        assertThatThrownBy(
+                () -> persistenceStore.saveInProgress(eventWithKey("\"\""), Instant.now(), OptionalInt.empty()))
+                        .isInstanceOf(IdempotencyKeyException.class)
+                        .hasMessageContaining("No data found to create a hashed idempotency key");
+        assertThat(status).isEqualTo(-1);
+    }
+
+    @Test
+    void saveInProgress_jmespath_emptyString_shouldNotPersist() throws JsonProcessingException {
+        persistenceStore.configure(IdempotencyConfig.builder()
+                .withEventKeyJMESPath("id")
+                .build(), "");
+
+        persistenceStore.saveInProgress(eventWithKey("\"\""), Instant.now(), OptionalInt.empty());
+        assertThat(dr).isNull();
+        assertThat(status).isEqualTo(-1);
+    }
+
+    @Test
+    void saveInProgress_jmespath_containerOfEmptyValues_shouldThrowException() throws JsonProcessingException {
+        persistenceStore.configure(IdempotencyConfig.builder()
+                .withEventKeyJMESPath("id")
+                .withThrowOnNoIdempotencyKey(true) // should throw
+                .build(), "");
+
+        assertThatThrownBy(
+                () -> persistenceStore.saveInProgress(eventWithKey("[\"\", null]"), Instant.now(),
+                        OptionalInt.empty()))
+                                .isInstanceOf(IdempotencyKeyException.class)
+                                .hasMessageContaining("No data found to create a hashed idempotency key");
+        assertThat(status).isEqualTo(-1);
+    }
+
+    @Test
+    void saveInProgress_jmespath_containerOfEmptyValues_shouldNotPersist() throws JsonProcessingException {
+        persistenceStore.configure(IdempotencyConfig.builder()
+                .withEventKeyJMESPath("id")
+                .build(), "");
+
+        persistenceStore.saveInProgress(eventWithKey("[\"\", null]"), Instant.now(), OptionalInt.empty());
+        assertThat(dr).isNull();
+        assertThat(status).isEqualTo(-1);
+    }
+
+    @Test
+    void saveInProgress_jmespath_keyWithContent_shouldPersist() throws JsonProcessingException {
+        persistenceStore.configure(IdempotencyConfig.builder()
+                .withEventKeyJMESPath("id")
+                .withThrowOnNoIdempotencyKey(true) // must not throw
+                .build(), "");
+
+        // values that may look empty but still identify a payload
+        String[] keys = { "\" \"", "0", "false", "[\"\", \"a\"]", "[null, 1]", "{\"a\": \"\", \"b\": 0}" };
+        for (String key : keys) {
+            dr = null;
+            status = -1;
+
+            persistenceStore.saveInProgress(eventWithKey(key), Instant.now(), OptionalInt.empty());
+
+            assertThat(status).as("key %s should be persisted", key).isEqualTo(1);
+            assertThat(dr.getIdempotencyKey()).as("key %s", key)
+                    .startsWith("testFunction#")
+                    .doesNotEndWith("d41d8cd98f00b204e9800998ecf8427e"); // MD5 of an empty string
+        }
+    }
+
+    @Test
+    void getRecord_jmespath_emptyString_shouldNotRetrieve() throws JsonProcessingException {
+        persistenceStore.configure(IdempotencyConfig.builder()
+                .withEventKeyJMESPath("id")
+                .build(), "");
+
+        DataRecord record = persistenceStore.getRecord(eventWithKey("\"\""), Instant.now());
+        assertThat(record).isNull();
+        assertThat(status).isEqualTo(-1);
+    }
+
+    @Test
+    void saveSuccess_jmespath_emptyString_shouldNotPersist() throws JsonProcessingException {
+        persistenceStore.configure(IdempotencyConfig.builder()
+                .withEventKeyJMESPath("id")
+                .build(), "");
+
+        persistenceStore.saveSuccess(eventWithKey("\"\""), "result", Instant.now());
+        assertThat(dr).isNull();
+        assertThat(status).isEqualTo(-1);
+    }
+
+    @Test
+    void deleteRecord_jmespath_emptyString_shouldNotDelete() throws JsonProcessingException {
+        persistenceStore.configure(IdempotencyConfig.builder()
+                .withEventKeyJMESPath("id")
+                .build(), "");
+
+        persistenceStore.deleteRecord(eventWithKey("\"\""), new ArithmeticException());
+        assertThat(status).isEqualTo(-1);
+    }
+
+    private JsonNode eventWithKey(String keyJson) throws JsonProcessingException {
+        return JsonConfig.get().getObjectMapper().readTree("{\"id\": " + keyJson + "}");
+    }
+
+    @Test
     void saveInProgress_withLocalCache_NotExpired_ShouldThrowException() {
         APIGatewayProxyRequestEvent event = EventLoader.loadApiGatewayRestEvent("apigw_event.json");
         LRUCache<String, DataRecord> cache = new LRUCache<>(2);
