@@ -21,6 +21,7 @@ import static software.amazon.lambda.powertools.utilities.jmespath.Base64Functio
 import static software.amazon.lambda.powertools.utilities.jmespath.Base64GZipFunction.decompress;
 import static software.amazon.lambda.powertools.validation.ValidationUtils.getJsonSchema;
 import static software.amazon.lambda.powertools.validation.ValidationUtils.validate;
+import static software.amazon.lambda.powertools.validation.ValidationUtils.validateEventBridgeDetail;
 
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
@@ -115,7 +116,7 @@ public class ValidationAspect {
                     validationResult = validateSQSEventMessages(event.getRecords(), inboundJsonSchema);
                 } else if (obj instanceof ScheduledEvent) {
                     ScheduledEvent event = (ScheduledEvent) obj;
-                    validate(event.getDetail(), inboundJsonSchema);
+                    validateEventBridgeDetail(event.getDetail(), inboundJsonSchema);
                 } else if (obj instanceof ApplicationLoadBalancerRequestEvent) {
                     ApplicationLoadBalancerRequestEvent event = (ApplicationLoadBalancerRequestEvent) obj;
                     validate(event.getBody(), inboundJsonSchema);
