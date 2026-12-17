@@ -189,6 +189,10 @@ For the following events and responses, the Validator will automatically perform
 | SNS                             | SNSEvent                                        | `Records[*].Sns.Message`                     |
 | SQS                             | SQSEvent                                        | `Records[*].body`                            |
 
+When `@Validation` automatically validates the `detail` field of an EventBridge `ScheduledEvent`, the error message includes `"validatedPath": "detail"` alongside `validationErrors`.
+Each `instanceLocation` stays relative to `detail`. For example, `/price` points to `detail.price` and an empty string refers to the whole `detail` object.
+If you specify an `envelope`, Powertools omits `validatedPath`.
+
 **Responses**
 
 | Type of response      | Class                                       | Path to content (envelope)            |

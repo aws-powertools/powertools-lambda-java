@@ -17,6 +17,7 @@ package software.amazon.lambda.powertools.validation.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatNoException;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.Mockito.when;
 
@@ -42,6 +43,7 @@ import com.amazonaws.services.lambda.runtime.events.SQSEvent;
 import com.amazonaws.services.lambda.runtime.events.ScheduledEvent;
 import com.amazonaws.services.lambda.runtime.events.StreamsEventResponse;
 import com.amazonaws.services.lambda.runtime.tests.annotations.Event;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.networknt.schema.SpecificationVersion;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -58,6 +60,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.ArgumentsSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -366,6 +369,60 @@ class ValidationAspectTest {
         assertThat(response.getBatchItemFailures()).hasSize(3);
         assertThat(response.getBatchItemFailures().stream().map(StreamsEventResponse.BatchItemFailure::getItemIdentifier).collect(
                 Collectors.toList())).contains("49545115243490985018280067714973144582180062593244200962", "49545115243490985018280067714973144582180062593244200964", "1234");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ab,minLength,/name", ",required,''"})
+    void validate_ScheduledEvent_reportsDetailWithRelativeLocation(String name, String keyword, String location)
+            throws IOException {
+        Map<String, Object> detail = new HashMap<>();
+        detail.put("id", 1234);
+        detail.put("price", 42);
+        if (name != null) {
+            detail.put("name", name);
+        }
+        ScheduledEvent event = new ScheduledEvent().withDetail(detail);
+        GenericSchemaV7StringHandler<ScheduledEvent> handler = new GenericSchemaV7StringHandler<>();
+
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> handler.handleRequest(event, context));
+
+        JsonNode message = ValidationConfig.get().getObjectMapper().readTree(exception.getMessage());
+        assertThat(message.at("/validationErrors/0/keyword").asText()).isEqualTo(keyword);
+        assertThat(message.at("/validationErrors/0/instanceLocation").textValue()).isEqualTo(location);
+        assertThat(message.path("validatedPath").textValue()).isEqualTo("detail");
+    }
+
+    @Test
+    void validate_ScheduledEvent_explicitEnvelopeOmitsValidatedPath() throws IOException {
+        ScheduledEvent event = new ScheduledEvent().withDetail(new HashMap<>());
+        when(validation.schemaVersion()).thenReturn(SpecificationVersion.DRAFT_7);
+        when(validation.inboundSchema()).thenReturn("classpath:/schema_v7.json");
+        when(validation.envelope()).thenReturn("detail");
+        when(pjp.getSignature()).thenReturn(signature);
+        when(signature.getDeclaringType()).thenReturn(RequestHandler.class);
+        when(pjp.getArgs()).thenReturn(new Object[]{event, context});
+
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> validationAspect.around(pjp, validation));
+
+        JsonNode message = ValidationConfig.get().getObjectMapper().readTree(exception.getMessage());
+        assertThat(message.has("validationErrors")).isTrue();
+        assertThat(message.has("validatedPath")).isFalse();
+    }
+
+    @Test
+    void validate_CloudFormation_omitsValidatedPath() throws IOException {
+        CloudFormationCustomResourceEvent event = new CloudFormationCustomResourceEvent();
+        event.setResourceProperties(new HashMap<>());
+        GenericSchemaV7StringHandler<CloudFormationCustomResourceEvent> handler = new GenericSchemaV7StringHandler<>();
+
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> handler.handleRequest(event, context));
+
+        JsonNode message = ValidationConfig.get().getObjectMapper().readTree(exception.getMessage());
+        assertThat(message.has("validationErrors")).isTrue();
+        assertThat(message.has("validatedPath")).isFalse();
     }
 
     @ParameterizedTest
