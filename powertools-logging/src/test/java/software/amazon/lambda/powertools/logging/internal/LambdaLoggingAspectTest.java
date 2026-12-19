@@ -282,6 +282,22 @@ class LambdaLoggingAspectTest {
     }
 
     @Test
+    void shouldRestoreLogLevelOnNextNonSampledInvocation() {
+        // GIVEN
+        LoggingManagerRegistry.getLoggingManager().setLogLevel(Level.INFO);
+        PowertoolsLogSamplingEnabled sampledHandler = new PowertoolsLogSamplingEnabled();
+        PowertoolsLogSamplingDisabled nonSampledHandler = new PowertoolsLogSamplingDisabled();
+
+        // WHEN
+        Boolean debugEnabledWhenSampled = sampledHandler.handleRequest(new Object(), context);
+        Boolean debugEnabledWhenNotSampled = nonSampledHandler.handleRequest(new Object(), context);
+
+        // THEN
+        assertThat(debugEnabledWhenSampled).isTrue();
+        assertThat(debugEnabledWhenNotSampled).isFalse();
+    }
+
+    @Test
     void shouldHaveNoEffectIfNotUsedOnLambdaHandler() {
         // GIVEN
         PowertoolsLogEnabled handler = new PowertoolsLogEnabled();

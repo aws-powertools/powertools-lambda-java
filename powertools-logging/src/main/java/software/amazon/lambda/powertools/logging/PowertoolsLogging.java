@@ -33,6 +33,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import org.crac.Core;
 import org.crac.Resource;
@@ -67,6 +68,9 @@ import software.amazon.lambda.powertools.utilities.JsonConfig;
 public final class PowertoolsLogging implements Resource {
     private static final Logger LOG = LoggerFactory.getLogger(PowertoolsLogging.class);
     private static final ThreadLocal<Random> SAMPLER = ThreadLocal.withInitial(Random::new);
+    // Log level in place before sampling raised it to DEBUG, empty when the current level was not set by sampling
+    // Not final so that tests can reset it
+    private static AtomicReference<Level> levelBeforeSampling = new AtomicReference<>();
     private static AtomicBoolean hasBeenInitialized = new AtomicBoolean(false);
 
     // Dummy instance to register PowertoolsLogging with CRaC
@@ -99,10 +103,16 @@ public final class PowertoolsLogging implements Resource {
                             POWERTOOLS_LOG_LEVEL, LAMBDA_LOG_LEVEL);
                 }
             }
-            setLogLevel(powertoolsLevel);
+            setConfiguredLogLevel(powertoolsLevel);
         } else if (LAMBDA_LOG_LEVEL != null) {
-            setLogLevel(getLevelFromString(LAMBDA_LOG_LEVEL));
+            setConfiguredLogLevel(getLevelFromString(LAMBDA_LOG_LEVEL));
         }
+    }
+
+    private static void setConfiguredLogLevel(Level logLevel) {
+        // the level no longer comes from sampling, there is nothing left to restore
+        levelBeforeSampling.set(null);
+        setLogLevel(logLevel);
     }
 
     private static Level getLevelFromString(String level) {
@@ -232,30 +242,72 @@ public final class PowertoolsLogging implements Resource {
         MDC.put(SERVICE.getName(), serviceName());
     }
 
-    private static void setLogLevelBasedOnSamplingRate(double samplingRate) {
+    // Synchronized since the log level is global: sampling decisions and level changes must not interleave
+    private static synchronized void setLogLevelBasedOnSamplingRate(double samplingRate) {
         double effectiveSamplingRate = getEffectiveSamplingRate(samplingRate);
 
         if (effectiveSamplingRate < 0 || effectiveSamplingRate > 1) {
             LOG.warn("Skipping sampling rate configuration because of invalid value. Sampling rate: {}",
                     effectiveSamplingRate);
+            restoreLogLevelAfterSampling();
             return;
         }
 
         MDC.put(SAMPLING_RATE.getName(), String.valueOf(effectiveSamplingRate));
 
         if (effectiveSamplingRate == 0) {
+            restoreLogLevelAfterSampling();
             return;
         }
 
         float sample = SAMPLER.get().nextFloat();
         // only change the log level if it is less verbose than DEBUG, i.e. don't change from e.g. TRACE to DEBUG
         if (effectiveSamplingRate > sample && !LOG.isTraceEnabled()) {
+            Level currentLogLevel = getCurrentLogLevel();
+            if (currentLogLevel != Level.DEBUG) {
+                // remember the level in place, to put it back on the next invocation that is not sampled
+                levelBeforeSampling.set(currentLogLevel);
+            }
             LoggingManager loggingManager = LoggingManagerRegistry.getLoggingManager();
             loggingManager.setLogLevel(Level.DEBUG);
             LOG.debug(
                     "Changed log level to DEBUG based on Sampling configuration. Sampling Rate: {}, Sampler Value: {}.",
                     effectiveSamplingRate, sample);
+        } else {
+            restoreLogLevelAfterSampling();
         }
+    }
+
+    /**
+     * Puts back the log level that was in place before sampling raised it to DEBUG.
+     * Does nothing when sampling did not raise the level, or when the level was changed to something else since.
+     */
+    private static void restoreLogLevelAfterSampling() {
+        Level levelToRestore = levelBeforeSampling.getAndSet(null);
+        if (levelToRestore == null || getCurrentLogLevel() != Level.DEBUG) {
+            // sampling did not set the current level, or something else changed it: leave it alone
+            return;
+        }
+        LOG.debug("Restoring log level to {} after sampling.", levelToRestore);
+        setLogLevel(levelToRestore);
+    }
+
+    // Based on what the logger lets through rather than on LoggingManager#getLogLevel:
+    // this works with every backend, whatever its native levels (OFF, FATAL, ...)
+    private static Level getCurrentLogLevel() {
+        if (LOG.isTraceEnabled()) {
+            return Level.TRACE;
+        }
+        if (LOG.isDebugEnabled()) {
+            return Level.DEBUG;
+        }
+        if (LOG.isInfoEnabled()) {
+            return Level.INFO;
+        }
+        if (LOG.isWarnEnabled()) {
+            return Level.WARN;
+        }
+        return Level.ERROR;
     }
 
     // The environment variable takes precedence over manually set sampling rate
