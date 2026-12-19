@@ -1411,6 +1411,10 @@ via the `samplingRate` attribute on the `@Logging` annotation, or as a parameter
 !!! info
     Configuration via environment variable is given precedence over sampling rate configuration, provided it's in valid value range.
 
+!!! info
+    Sampling is decided for each invocation. When an invocation is sampled, the log level is raised to `DEBUG` for that invocation only.
+    The next invocation that is not sampled runs at the configured log level again.
+
 === "@Logging annotation"
 
     ```java hl_lines="5"

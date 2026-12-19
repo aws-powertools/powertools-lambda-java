@@ -28,6 +28,7 @@ import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.slf4j.event.Level;
 
 import com.amazonaws.services.lambda.runtime.Context;
 
@@ -70,6 +72,10 @@ class PowertoolsLoggingTest {
         // Reset cold start state
         writeStaticField(LambdaHandlerProcessor.class, "isColdStart", null, true);
         writeStaticField(PowertoolsLogging.class, "hasBeenInitialized", new AtomicBoolean(false), true);
+
+        // Reset sampling state and log level
+        writeStaticField(PowertoolsLogging.class, "levelBeforeSampling", new AtomicReference<>(), true);
+        testManager.setLogLevel(Level.INFO);
 
         try {
             FileChannel.open(Paths.get("target/logfile.json"), StandardOpenOption.WRITE).truncate(0).close();
@@ -325,6 +331,137 @@ class PowertoolsLoggingTest {
 
         // THEN
         assertThat(LOG.isDebugEnabled()).isTrue();
+    }
+
+    @Test
+    void initializeLogging_withSamplingRate_shouldRestoreLogLevelOnNextNonSampledInvocation() {
+        // GIVEN
+        testManager.setLogLevel(Level.INFO);
+
+        // WHEN - an invocation is sampled
+        PowertoolsLogging.initializeLogging(context, 1.0);
+
+        // THEN
+        assertThat(LOG.isDebugEnabled()).isTrue();
+
+        // WHEN - the next invocation is not sampled
+        PowertoolsLogging.initializeLogging(context, 0.0);
+
+        // THEN
+        assertThat(LOG.isDebugEnabled()).isFalse();
+        assertThat(LOG.isInfoEnabled()).isTrue();
+    }
+
+    @Test
+    void initializeLogging_withSamplingRate_shouldRestoreLogLevelAfterConsecutiveSampledInvocations() {
+        // GIVEN
+        testManager.setLogLevel(Level.WARN);
+
+        // WHEN - several invocations are sampled in a row
+        PowertoolsLogging.initializeLogging(context, 1.0);
+        PowertoolsLogging.initializeLogging(context, 1.0);
+        PowertoolsLogging.initializeLogging(context, 1.0);
+
+        // THEN
+        assertThat(LOG.isDebugEnabled()).isTrue();
+
+        // WHEN - the next invocation is not sampled
+        PowertoolsLogging.initializeLogging(context, 0.0);
+
+        // THEN - the level in place before the first sampled invocation is restored
+        assertThat(LOG.isDebugEnabled()).isFalse();
+        assertThat(LOG.isInfoEnabled()).isFalse();
+        assertThat(LOG.isWarnEnabled()).isTrue();
+    }
+
+    @Test
+    void initializeLogging_withSamplingRate_shouldRestoreLogLevelWhenSamplingIsDisabledByEnvVar()
+            throws IllegalAccessException {
+        // GIVEN
+        testManager.setLogLevel(Level.ERROR);
+        writeStaticField(LoggingConstants.class, "POWERTOOLS_SAMPLING_RATE", "1", true);
+        PowertoolsLogging.initializeLogging(context);
+        assertThat(LOG.isDebugEnabled()).isTrue();
+
+        // WHEN - sampling is disabled through the environment variable
+        writeStaticField(LoggingConstants.class, "POWERTOOLS_SAMPLING_RATE", "0", true);
+        PowertoolsLogging.initializeLogging(context, 1.0);
+
+        // THEN
+        assertThat(LOG.isDebugEnabled()).isFalse();
+        assertThat(LOG.isWarnEnabled()).isFalse();
+        assertThat(LOG.isErrorEnabled()).isTrue();
+    }
+
+    @Test
+    void initializeLogging_withInvalidSamplingRate_shouldRestoreLogLevel() {
+        // GIVEN
+        testManager.setLogLevel(Level.INFO);
+        PowertoolsLogging.initializeLogging(context, 1.0);
+        assertThat(LOG.isDebugEnabled()).isTrue();
+
+        // WHEN - sampling is skipped because of an invalid value
+        PowertoolsLogging.initializeLogging(context, 2.0);
+
+        // THEN
+        assertThat(LOG.isDebugEnabled()).isFalse();
+        assertThat(LOG.isInfoEnabled()).isTrue();
+    }
+
+    @Test
+    void initializeLogging_withSamplingRate_whenLogLevelIsDebug_shouldKeepDebugOnNonSampledInvocation() {
+        // GIVEN
+        testManager.setLogLevel(Level.DEBUG);
+
+        // WHEN
+        PowertoolsLogging.initializeLogging(context, 1.0);
+        PowertoolsLogging.initializeLogging(context, 0.0);
+
+        // THEN
+        assertThat(LOG.isDebugEnabled()).isTrue();
+    }
+
+    @Test
+    void initializeLogging_withSamplingRate_whenLogLevelIsTrace_shouldKeepTraceOnNonSampledInvocation() {
+        // GIVEN
+        testManager.setLogLevel(Level.TRACE);
+
+        // WHEN
+        PowertoolsLogging.initializeLogging(context, 1.0);
+        PowertoolsLogging.initializeLogging(context, 0.0);
+
+        // THEN
+        assertThat(LOG.isTraceEnabled()).isTrue();
+    }
+
+    @Test
+    void initializeLogging_withSamplingRate_whenLogLevelChangedAfterSampling_shouldNotRestoreLogLevel() {
+        // GIVEN
+        testManager.setLogLevel(Level.INFO);
+        PowertoolsLogging.initializeLogging(context, 1.0);
+        assertThat(LOG.isDebugEnabled()).isTrue();
+
+        // WHEN - the log level is changed by something else than sampling, then an invocation is not sampled
+        testManager.setLogLevel(Level.WARN);
+        PowertoolsLogging.initializeLogging(context, 0.0);
+
+        // THEN - the level in place is left alone
+        assertThat(LOG.isInfoEnabled()).isFalse();
+        assertThat(LOG.isWarnEnabled()).isTrue();
+    }
+
+    @Test
+    void withLogging_withSamplingRate_shouldRestoreLogLevelOnNextNonSampledInvocation() {
+        // GIVEN
+        testManager.setLogLevel(Level.INFO);
+
+        // WHEN
+        Boolean sampled = PowertoolsLogging.withLogging(context, 1.0, () -> LOG.isDebugEnabled());
+        Boolean nonSampled = PowertoolsLogging.withLogging(context, 0.0, () -> LOG.isDebugEnabled());
+
+        // THEN
+        assertThat(sampled).isTrue();
+        assertThat(nonSampled).isFalse();
     }
 
     @Test
