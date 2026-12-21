@@ -45,6 +45,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -81,6 +82,7 @@ class LambdaJsonEncoderTest {
         // Reset cold start state
         writeStaticField(LambdaHandlerProcessor.class, "isColdStart", null, true);
         writeStaticField(PowertoolsLogging.class, "hasBeenInitialized", new AtomicBoolean(false), true);
+        writeStaticField(PowertoolsLogging.class, "levelBeforeSampling", new AtomicReference<>(), true);
 
         context = new TestLambdaContext();
         // Make sure file is cleaned up before running tests
