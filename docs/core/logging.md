@@ -1411,6 +1411,13 @@ via the `samplingRate` attribute on the `@Logging` annotation, or as a parameter
 !!! info
     Configuration via environment variable is given precedence over sampling rate configuration, provided it's in valid value range.
 
+!!! info
+    Sampling is decided at the start of each invocation. When an invocation is sampled, the log level is raised to `DEBUG`,
+    and the next invocation that is not sampled restores the log level that was in place before.
+    The log level is shared across the execution environment, so when invocations run concurrently (e.g. with
+    [Lambda Managed Instances](https://docs.aws.amazon.com/lambda/latest/dg/lambda-managed-instances.html){target="_blank"}),
+    the sampling decision of one invocation can affect the others.
+
 === "@Logging annotation"
 
     ```java hl_lines="5"
