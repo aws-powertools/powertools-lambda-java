@@ -1,27 +1,47 @@
-change-template: "* $TITLE (#$NUMBER) by @$AUTHOR"
+change-template: "* $CHANGE_TITLE ($CHANGE_REFERENCE) by @$CHANGE_AUTHOR"
 categories:
+  - type: 'pre-exclude'
+    when:
+      label: 'skip-changelog'
   - title: '⚡ Breaking Changes'
-    labels:
-      - 'breaking-change'
-  - title: '🌟New features and non-breaking changes'
-    labels:
-      - 'major'
-      - 'feature'
-  - title: '🌟 Minor Changes'
-    labels:
-      - 'enhancement'
-  - title: '📜 Documentation updates'
-    labels:
-      - 'documentation'
-  - title: '🐛 Bug and hot fixes'
-    labels:
-      - 'bug'
-      - 'fix'
+    exclusive: true
+    when:
+      - conventional:
+          breaking: true
+      - label: 'breaking-change'
   - title: '🚒 Deprecations'
-    labels:
-      - 'deprecated'
-exclude-labels:
-  - 'skip-changelog'
+    exclusive: true
+    when:
+      label: 'deprecated'
+  - title: '🌟New features and non-breaking changes'
+    exclusive: true
+    when:
+      - conventional:
+          type: 'feat'
+      - label: 'feature-request'
+  - title: '🌟 Minor Changes'
+    exclusive: true
+    when:
+      conventional:
+        types: ['improv', 'perf']
+  - title: '📜 Documentation updates'
+    exclusive: true
+    when:
+      - conventional:
+          type: 'docs'
+      - label: 'documentation'
+  - title: '🐛 Bug and hot fixes'
+    exclusive: true
+    when:
+      - conventional:
+          type: 'fix'
+      - label: 'bug'
+  - title: '🔧 Maintenance'
+    exclusive: true
+    when:
+      - conventional:
+          types: ['chore', 'ci', 'test', 'build', 'refactor', 'revert', 'style', 'tech']
+      - labels: ['dependencies', 'maintenance']
 tag-template: 'v$NEXT_PATCH_VERSION'
 template: |
   ## Changes

@@ -6,10 +6,15 @@
 #
 # Triggers:
 #   - push: main
+#   - pull_request: check changes to this workflow or its configuration without updating the draft
 
 on:
   push:
     branches: [ main ]
+  pull_request:
+    paths:
+      - .github/release-drafter.yml
+      - .github/workflows/release-drafter.yml
 
 name: Release Drafter
 run-name: Release Drafter
@@ -18,11 +23,25 @@ permissions: {}
 
 jobs:
   update_release:
-    runs-on: ubuntu-latest  
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
     permissions:
       contents: write  # required for creating draft releases
     steps:
-      - name: Relase Drafter
-        uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7
+      - name: Release Drafter
+        uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7 # v8.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  check_release_draft:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Release Drafter
+        uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7 # v8.0.0
+        with:
+          dry-run: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
