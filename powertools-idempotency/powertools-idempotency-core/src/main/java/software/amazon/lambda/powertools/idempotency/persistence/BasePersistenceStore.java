@@ -273,9 +273,20 @@ public abstract class BasePersistenceStore implements PersistenceStore {
             Stream<JsonNode> stream = StreamSupport.stream(
                     Spliterators.spliteratorUnknownSize(data.elements(), Spliterator.ORDERED),
                     false);
-            return stream.allMatch(JsonNode::isNull);
+            return stream.allMatch(BasePersistenceStore::isEmptyValue);
         }
-        return data.isNull();
+        return isEmptyValue(data);
+    }
+
+    /**
+     * An empty string carries no more information than a null value, and both would otherwise
+     * produce the same idempotency key for unrelated payloads.
+     *
+     * @param node node extracted by the jmespath expression
+     * @return true if the node is null or an empty string
+     */
+    private static boolean isEmptyValue(JsonNode node) {
+        return node.isNull() || (node.isTextual() && node.asText().isEmpty());
     }
 
     /**
