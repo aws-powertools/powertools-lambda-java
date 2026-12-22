@@ -109,6 +109,11 @@ Use and enforce [semantic versioning](https://semver.org/){target="_blank" rel="
 and [Release notes](https://github.com/aws-powertools/powertools-lambda-java/releases) - make sure they communicate their 
 intent at the human level.
 
+Release Drafter groups changes by the Conventional Commits type in the PR title. Check the title and any matching
+labels if a PR appears in the wrong section. The first matching category in
+[the Release Drafter configuration](https://github.com/aws-powertools/powertools-lambda-java/blob/main/.github/release-drafter.yml) wins.
+Use `skip-changelog` to omit a PR from the draft.
+
 For issues linked to a PR, make sure `status/staged-next-release` label is applied to them when merging.
 [Upon release](#releasing-a-new-version), these issues will be notified which release version contains their change.
 
