@@ -15,7 +15,9 @@
 package software.amazon.lambda.powertools.parameters.appconfig;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.Assertions.assertThatRuntimeException;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static software.amazon.lambda.powertools.parameters.transform.Transformer.json;
@@ -31,6 +33,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.services.appconfigdata.AppConfigDataClient;
+import software.amazon.awssdk.services.appconfigdata.model.BadRequestException;
 import software.amazon.awssdk.services.appconfigdata.model.GetLatestConfigurationRequest;
 import software.amazon.awssdk.services.appconfigdata.model.GetLatestConfigurationResponse;
 import software.amazon.awssdk.services.appconfigdata.model.StartConfigurationSessionRequest;
@@ -190,6 +193,139 @@ class AppConfigProviderTest {
                 param1Session.initialConfigurationToken());
         assertThat(getLatestConfigurationRequestCaptor.getAllValues().get(1).configurationToken()).isEqualTo(
                 param2Session.initialConfigurationToken());
+    }
+
+    /**
+     * AppConfig sessions do not live forever. When the token of a session we cached is rejected (because it expired
+     * while the environment was idle, for instance), the provider must start a fresh session and keep working.
+     */
+    @Test
+    void getValueStartsNewSessionWhenCachedSessionTokenIsRejected() {
+        // Arrange
+        StartConfigurationSessionResponse firstSession = StartConfigurationSessionResponse.builder()
+                .initialConfigurationToken("token1")
+                .build();
+        GetLatestConfigurationResponse firstResponse = GetLatestConfigurationResponse.builder()
+                .nextPollConfigurationToken("token2")
+                .configuration(SdkBytes.fromUtf8String("value1"))
+                .build();
+        BadRequestException rejectedToken = BadRequestException.builder()
+                .message("The configuration token is invalid or has expired")
+                .build();
+        StartConfigurationSessionResponse secondSession = StartConfigurationSessionResponse.builder()
+                .initialConfigurationToken("token3")
+                .build();
+        // The first poll of a new session returns the full configuration
+        GetLatestConfigurationResponse secondResponse = GetLatestConfigurationResponse.builder()
+                .nextPollConfigurationToken("token4")
+                .configuration(SdkBytes.fromUtf8String("value2"))
+                .build();
+        // Nothing changed since the last poll of the second session
+        GetLatestConfigurationResponse thirdResponse = GetLatestConfigurationResponse.builder()
+                .nextPollConfigurationToken("token5")
+                .build();
+        Mockito.when(client.startConfigurationSession(startSessionRequestCaptor.capture()))
+                .thenReturn(firstSession, secondSession);
+        Mockito.when(client.getLatestConfiguration(getLatestConfigurationRequestCaptor.capture()))
+                .thenReturn(firstResponse)
+                .thenThrow(rejectedToken)
+                .thenReturn(secondResponse, thirdResponse);
+
+        // Act
+        String returnedValue1 = provider.getValue(DEFAULT_TEST_KEY);
+        String returnedValue2 = provider.getValue(DEFAULT_TEST_KEY);
+        String returnedValue3 = provider.getValue(DEFAULT_TEST_KEY);
+
+        // Assert
+        assertThat(returnedValue1).isEqualTo("value1");
+        assertThat(returnedValue2).isEqualTo("value2");
+        // Subsequent calls keep working, using the session that replaced the rejected one
+        assertThat(returnedValue3).isEqualTo("value2");
+        assertThat(startSessionRequestCaptor.getAllValues()).hasSize(2)
+                .allSatisfy(request -> {
+                    assertThat(request.applicationIdentifier()).isEqualTo(APPLICATION_NAME);
+                    assertThat(request.environmentIdentifier()).isEqualTo(ENVIRONMENT_NAME);
+                    assertThat(request.configurationProfileIdentifier()).isEqualTo(DEFAULT_TEST_KEY);
+                });
+        assertThat(getLatestConfigurationRequestCaptor.getAllValues())
+                .extracting(GetLatestConfigurationRequest::configurationToken)
+                .containsExactly("token1", "token2", "token3", "token4");
+    }
+
+    /**
+     * A token that has just been issued by startConfigurationSession cannot be stale, so there is nothing to recover
+     * from and the error must be surfaced to the caller rather than triggering another session.
+     */
+    @Test
+    void getValueThrowsWhenTokenOfNewSessionIsRejected() {
+        // Arrange
+        StartConfigurationSessionResponse session = StartConfigurationSessionResponse.builder()
+                .initialConfigurationToken("token1")
+                .build();
+        BadRequestException rejectedToken = BadRequestException.builder()
+                .message("The configuration token is invalid or has expired")
+                .build();
+        Mockito.when(client.startConfigurationSession(startSessionRequestCaptor.capture()))
+                .thenReturn(session);
+        Mockito.when(client.getLatestConfiguration(getLatestConfigurationRequestCaptor.capture()))
+                .thenThrow(rejectedToken);
+
+        // Act & Assert
+        assertThatExceptionOfType(BadRequestException.class).isThrownBy(() -> provider.getValue(DEFAULT_TEST_KEY));
+        Mockito.verify(client, Mockito.times(1))
+                .startConfigurationSession(Mockito.any(StartConfigurationSessionRequest.class));
+        Mockito.verify(client, Mockito.times(1))
+                .getLatestConfiguration(Mockito.any(GetLatestConfigurationRequest.class));
+    }
+
+    /**
+     * If the fresh session is rejected as well, the error is surfaced to the caller and the rejected session is
+     * forgotten, so that the next call starts a new session instead of polling the rejected token again.
+     */
+    @Test
+    void getValueForgetsRejectedSessionWhenNewSessionIsAlsoRejected() {
+        // Arrange
+        StartConfigurationSessionResponse firstSession = StartConfigurationSessionResponse.builder()
+                .initialConfigurationToken("token1")
+                .build();
+        GetLatestConfigurationResponse firstResponse = GetLatestConfigurationResponse.builder()
+                .nextPollConfigurationToken("token2")
+                .configuration(SdkBytes.fromUtf8String("value1"))
+                .build();
+        StartConfigurationSessionResponse secondSession = StartConfigurationSessionResponse.builder()
+                .initialConfigurationToken("token3")
+                .build();
+        StartConfigurationSessionResponse thirdSession = StartConfigurationSessionResponse.builder()
+                .initialConfigurationToken("token4")
+                .build();
+        GetLatestConfigurationResponse thirdResponse = GetLatestConfigurationResponse.builder()
+                .nextPollConfigurationToken("token5")
+                .configuration(SdkBytes.fromUtf8String("value2"))
+                .build();
+        BadRequestException rejectedToken = BadRequestException.builder()
+                .message("The configuration token is invalid or has expired")
+                .build();
+        Mockito.when(client.startConfigurationSession(startSessionRequestCaptor.capture()))
+                .thenReturn(firstSession, secondSession, thirdSession);
+        Mockito.when(client.getLatestConfiguration(getLatestConfigurationRequestCaptor.capture()))
+                .thenReturn(firstResponse)
+                .thenThrow(rejectedToken)
+                .thenThrow(rejectedToken)
+                .thenReturn(thirdResponse);
+
+        // Act
+        String returnedValue1 = provider.getValue(DEFAULT_TEST_KEY);
+        Throwable thrown = catchThrowable(() -> provider.getValue(DEFAULT_TEST_KEY));
+        String returnedValue3 = provider.getValue(DEFAULT_TEST_KEY);
+
+        // Assert
+        assertThat(returnedValue1).isEqualTo("value1");
+        assertThat(thrown).isInstanceOf(BadRequestException.class);
+        assertThat(returnedValue3).isEqualTo("value2");
+        assertThat(startSessionRequestCaptor.getAllValues()).hasSize(3);
+        assertThat(getLatestConfigurationRequestCaptor.getAllValues())
+                .extracting(GetLatestConfigurationRequest::configurationToken)
+                .containsExactly("token1", "token2", "token3", "token4");
     }
 
     @Test
