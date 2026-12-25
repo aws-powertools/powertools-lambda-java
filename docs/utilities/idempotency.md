@@ -1126,6 +1126,12 @@ Data would then be stored in DynamoDB like this:
 | idempotency#MyLambdaFunction | 2b2cdb5f86361e97b4383087c1ffdf27 | 1636549571 | COMPLETED   | {"id": 527212, "message": "success"} |
 | idempotency#MyLambdaFunction | f091d2527ad1c78f05d54cc3f363be80 | 1636549585 | IN_PROGRESS |                                      |
 
+With this setting, the message of `IdempotencyAlreadyInProgressException` contains both the partition key and the sort key values, so that you can find the item in the table:
+
+```text
+There is already an execution in progress with idempotency key: idempotency#MyLambdaFunction and sort key: MyLambdaFunction.handleRequest#f091d2527ad1c78f05d54cc3f363be80
+```
+
 ### Bring your own persistent store
 
 This utility provides an abstract base class, so that you can implement your choice of persistent storage layer.
@@ -1137,6 +1143,8 @@ You can extend the `BasePersistenceStore` class and implement the abstract metho
     Pay attention to the documentation for each method - you may need to perform additional checks inside these methods to ensure the idempotency guarantees remain intact.
 
     For example, the `putRecord` method needs to throw an exception if a non-expired record already exists in the data store with a matching key.
+
+If the idempotency key alone does not identify an item in your data store, you can use a subclass of `DataRecord` that overrides `describeKey()`. Return it from `getRecord`, and also pass it to `IdempotencyItemAlreadyExistsException` if your `putRecord` attaches the existing record to this exception. The message of `IdempotencyAlreadyInProgressException` uses this description.
 
 ### Manipulating the Idempotent Response
 

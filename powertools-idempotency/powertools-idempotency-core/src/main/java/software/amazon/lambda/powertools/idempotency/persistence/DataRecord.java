@@ -77,6 +77,33 @@ public class DataRecord {
     }
 
     /**
+     * Human-readable description of the key identifying this record, for use in messages only.
+     * <p>
+     * By default, this is the idempotency key. Persistence stores that need more than the idempotency key to identify
+     * an item can use a subclass of {@link DataRecord} overriding this method, both for the records they return and for
+     * the existing record they attach to an {@code IdempotencyItemAlreadyExistsException}.
+     * <p>
+     * Example for a persistence store that spreads its records over several namespaces:
+     * <pre>
+     *     class NamespacedDataRecord extends DataRecord {
+     *         private final String namespace;
+     *
+     *         // constructor omitted
+     *
+     *         &#64;Override
+     *         public String describeKey() {
+     *             return getIdempotencyKey() + " in namespace: " + namespace;
+     *         }
+     *     }
+     * </pre>
+     *
+     * @return the text identifying this record in messages
+     */
+    public String describeKey() {
+        return idempotencyKey;
+    }
+
+    /**
      * Check if data record is expired (based on expiration configured in the {@link IdempotencyConfig})
      *
      * @return Whether the record is currently expired or not

@@ -177,7 +177,7 @@ public class IdempotencyHandler {
                         "Item should have been expired in-progress because it already time-outed.");
             }
             throw new IdempotencyAlreadyInProgressException(
-                    "Execution already in progress with idempotency key: " + record.getIdempotencyKey());
+                    "There is already an execution in progress with idempotency key: " + record.describeKey());
         }
 
         try {

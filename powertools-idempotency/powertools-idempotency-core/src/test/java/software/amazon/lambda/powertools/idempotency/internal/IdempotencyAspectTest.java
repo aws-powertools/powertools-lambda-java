@@ -301,8 +301,41 @@ class IdempotencyAspectTest {
 
         // THEN
         IdempotencyEnabledFunction function = new IdempotencyEnabledFunction();
-        assertThatThrownBy(() -> function.handleRequest(p, context)).isInstanceOf(
-                IdempotencyAlreadyInProgressException.class);
+        assertThatThrownBy(() -> function.handleRequest(p, context))
+                .isInstanceOf(IdempotencyAlreadyInProgressException.class)
+                .hasMessage("There is already an execution in progress with idempotency key: 42");
+    }
+
+    @Test
+    void secondCall_inProgress_shouldUseKeyDescriptionOfPersistenceStoreRecord() {
+        // GIVEN
+        Idempotency.config()
+                .withPersistenceStore(store)
+                .withConfig(IdempotencyConfig.builder()
+                        .withEventKeyJMESPath("id")
+                        .build())
+                .configure();
+
+        DataRecord dr = new DataRecord(
+                "42",
+                DataRecord.Status.INPROGRESS,
+                Instant.now().plus(356, SECONDS).getEpochSecond(),
+                null,
+                null) {
+            @Override
+            public String describeKey() {
+                return getIdempotencyKey() + " in namespace: custom";
+            }
+        };
+        doThrow(new IdempotencyItemAlreadyExistsException("exists", null, dr)).when(store)
+                .saveInProgress(any(), any(), any());
+
+        // THEN
+        Product p = new Product(42, "fake product", 12);
+        IdempotencyEnabledFunction function = new IdempotencyEnabledFunction();
+        assertThatThrownBy(() -> function.handleRequest(p, context))
+                .isInstanceOf(IdempotencyAlreadyInProgressException.class)
+                .hasMessage("There is already an execution in progress with idempotency key: 42 in namespace: custom");
     }
 
     @Test
