@@ -41,7 +41,9 @@ import software.amazon.awssdk.services.dynamodb.model.GetItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 import software.amazon.lambda.powertools.idempotency.Constants;
+import software.amazon.lambda.powertools.idempotency.Idempotency;
 import software.amazon.lambda.powertools.idempotency.IdempotencyConfig;
+import software.amazon.lambda.powertools.idempotency.exceptions.IdempotencyAlreadyInProgressException;
 import software.amazon.lambda.powertools.idempotency.exceptions.IdempotencyItemAlreadyExistsException;
 import software.amazon.lambda.powertools.idempotency.exceptions.IdempotencyItemNotFoundException;
 import software.amazon.lambda.powertools.idempotency.persistence.DataRecord;
@@ -51,6 +53,7 @@ import software.amazon.lambda.powertools.idempotency.persistence.DataRecord;
  */
 class DynamoDBPersistenceStoreTest {
     private static final String TABLE_NAME = "idempotency_table";
+    private final Instant itemExpiry = Instant.now().plus(3600, ChronoUnit.SECONDS);
     private DynamoDbClient mockClient;
     private DynamoDBPersistenceStore persistenceStore;
 
@@ -346,6 +349,112 @@ class DynamoDBPersistenceStoreTest {
         
         assertThat(dataRecord.getIdempotencyKey()).isEqualTo("mykey");
         assertThat(dataRecord.getStatus()).isEqualTo(DataRecord.Status.COMPLETED);
+    }
+
+    @Test
+    void inProgress_compositeKey_shouldReportBothKeys_whenConditionalCheckReturnsItem() {
+        // GIVEN
+        when(mockClient.putItem(any(PutItemRequest.class))).thenThrow(
+                ConditionalCheckFailedException.builder().item(inProgressCompositeItem()).build());
+
+        // WHEN / THEN
+        assertInProgressMessage(compositeKeyStore("IDEMPOTENCY"),
+                "There is already an execution in progress with idempotency key: IDEMPOTENCY and sort key: mykey");
+    }
+
+    @Test
+    void inProgress_compositeKey_shouldReportBothKeys_whenRecordIsFetched() {
+        // GIVEN
+        when(mockClient.putItem(any(PutItemRequest.class))).thenThrow(
+                ConditionalCheckFailedException.builder().build());
+        when(mockClient.getItem(any(GetItemRequest.class))).thenReturn(
+                GetItemResponse.builder().item(inProgressCompositeItem()).build());
+
+        // WHEN / THEN
+        assertInProgressMessage(compositeKeyStore("IDEMPOTENCY"),
+                "There is already an execution in progress with idempotency key: IDEMPOTENCY and sort key: mykey");
+    }
+
+    @Test
+    void inProgress_partitionKeyOnly_shouldReportIdempotencyKeyOnly() {
+        // GIVEN
+        Map<String, AttributeValue> item = inProgressItem();
+        item.put("id", AttributeValue.builder().s("mykey").build());
+        when(mockClient.putItem(any(PutItemRequest.class))).thenThrow(
+                ConditionalCheckFailedException.builder().item(item).build());
+
+        // WHEN / THEN
+        assertInProgressMessage(persistenceStore,
+                "There is already an execution in progress with idempotency key: mykey");
+    }
+
+    @Test
+    void putRecord_compositeKey_shouldIdentifyExistingRecordByBothKeys_whenConditionFails() {
+        // GIVEN
+        DynamoDBPersistenceStore store = compositeKeyStore("IDEMPOTENCY");
+        Instant now = Instant.now();
+        DataRecord dataRecord = new DataRecord("mykey", DataRecord.Status.INPROGRESS,
+                now.plus(3600, ChronoUnit.SECONDS).getEpochSecond(), null, null);
+        when(mockClient.putItem(any(PutItemRequest.class))).thenThrow(
+                ConditionalCheckFailedException.builder().item(inProgressCompositeItem()).build());
+
+        // WHEN / THEN
+        assertThatThrownBy(() -> store.putRecord(dataRecord, now))
+                .isInstanceOf(IdempotencyItemAlreadyExistsException.class)
+                .hasMessageContaining("partitionKey='IDEMPOTENCY'")
+                .hasMessageContaining("idempotencyKey='mykey'");
+    }
+
+    @Test
+    void getRecord_compositeKey_shouldNotBeEqual_whenPartitionKeyDiffers() {
+        // GIVEN
+        when(mockClient.getItem(any(GetItemRequest.class))).thenReturn(
+                GetItemResponse.builder().item(inProgressCompositeItem()).build());
+
+        // WHEN
+        DataRecord dataRecord = compositeKeyStore("A").getRecord("mykey");
+        DataRecord sameKeys = compositeKeyStore("A").getRecord("mykey");
+        DataRecord otherPartition = compositeKeyStore("B").getRecord("mykey");
+
+        // THEN
+        assertThat(dataRecord)
+                .isEqualTo(sameKeys)
+                .hasSameHashCodeAs(sameKeys)
+                .isNotEqualTo(otherPartition);
+    }
+
+    private DynamoDBPersistenceStore compositeKeyStore(String staticPkValue) {
+        return DynamoDBPersistenceStore.builder()
+                .withTableName(TABLE_NAME)
+                .withDynamoDbClient(mockClient)
+                .withKeyAttr("pk")
+                .withSortKeyAttr("sk")
+                .withStaticPkValue(staticPkValue)
+                .build();
+    }
+
+    private Map<String, AttributeValue> inProgressItem() {
+        Map<String, AttributeValue> item = new HashMap<>();
+        item.put("status", AttributeValue.builder().s("INPROGRESS").build());
+        item.put("expiration", AttributeValue.builder().n(String.valueOf(itemExpiry.getEpochSecond())).build());
+        item.put("in_progress_expiration",
+                AttributeValue.builder().n(String.valueOf(itemExpiry.toEpochMilli())).build());
+        return item;
+    }
+
+    private Map<String, AttributeValue> inProgressCompositeItem() {
+        Map<String, AttributeValue> item = inProgressItem();
+        item.put("pk", AttributeValue.builder().s("IDEMPOTENCY").build());
+        item.put("sk", AttributeValue.builder().s("mykey").build());
+        return item;
+    }
+
+    private void assertInProgressMessage(DynamoDBPersistenceStore store, String expectedMessage) {
+        Idempotency.config().withPersistenceStore(store).configure();
+
+        assertThatThrownBy(() -> Idempotency.makeIdempotent("payload", () -> "result", String.class))
+                .isInstanceOf(IdempotencyAlreadyInProgressException.class)
+                .hasMessage(expectedMessage);
     }
 
     @Test

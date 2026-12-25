@@ -315,14 +315,21 @@ public final class DynamoDBPersistenceStore extends BasePersistenceStore impleme
         // data and validation payload may be null
         AttributeValue data = item.get(this.dataAttr);
         AttributeValue validation = item.get(this.validationAttr);
-        return new DataRecord(item.get(sortKeyAttr != null ? sortKeyAttr : keyAttr).s(),
-                DataRecord.Status.valueOf(item.get(this.statusAttr).s()),
-                Long.parseLong(item.get(this.expiryAttr).n()),
-                data != null ? data.s() : null,
-                validation != null ? validation.s() : null,
-                item.get(this.inProgressExpiryAttr) != null ?
-                        OptionalLong.of(Long.parseLong(item.get(this.inProgressExpiryAttr).n())) :
-                        OptionalLong.empty());
+        DataRecord.Status status = DataRecord.Status.valueOf(item.get(this.statusAttr).s());
+        long expiryTimestamp = Long.parseLong(item.get(this.expiryAttr).n());
+        String responseData = data != null ? data.s() : null;
+        String payloadHash = validation != null ? validation.s() : null;
+        OptionalLong inProgressExpiryTimestamp = item.get(this.inProgressExpiryAttr) != null ?
+                OptionalLong.of(Long.parseLong(item.get(this.inProgressExpiryAttr).n())) :
+                OptionalLong.empty();
+
+        if (sortKeyAttr != null) {
+            // The partition key value is the one we use in every request, see getKey
+            return new DynamoDBDataRecord(staticPkValue, item.get(sortKeyAttr).s(), status, expiryTimestamp,
+                    responseData, payloadHash, inProgressExpiryTimestamp);
+        }
+        return new DataRecord(item.get(keyAttr).s(), status, expiryTimestamp, responseData, payloadHash,
+                inProgressExpiryTimestamp);
     }
 
     /**
