@@ -17,13 +17,10 @@ package software.amazon.lambda.powertools.batch.handler;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,8 +29,6 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.SQSBatchResponse;
 import com.amazonaws.services.lambda.runtime.events.SQSEvent;
 
-import software.amazon.lambda.powertools.batch.internal.MultiThreadMDC;
-import software.amazon.lambda.powertools.batch.internal.XRayTraceEntityPropagator;
 import software.amazon.lambda.powertools.utilities.EventDeserializer;
 
 /**
@@ -111,29 +106,8 @@ public class SqsBatchMessageHandler<M> implements BatchMessageHandler<SQSEvent, 
                     "FIFO queues are not supported in parallel mode, use the processBatch method instead");
         }
 
-        MultiThreadMDC multiThreadMDC = new MultiThreadMDC();
-        Object capturedSubsegment = XRayTraceEntityPropagator.captureTraceEntity();
-
-        List<SQSBatchResponse.BatchItemFailure> batchItemFailures = event.getRecords()
-                .parallelStream() // Parallel processing
-                .map(sqsMessage -> {
-                    AtomicReference<Optional<SQSBatchResponse.BatchItemFailure>> result = new AtomicReference<>();
-
-                    XRayTraceEntityPropagator.runWithEntity(capturedSubsegment, () -> {
-                        multiThreadMDC.copyMDCToThread(Thread.currentThread().getName());
-                        try {
-                            result.set(processBatchItem(sqsMessage, context));
-                        } finally {
-                            multiThreadMDC.removeThread(Thread.currentThread().getName());
-                        }
-                    });
-
-                    return result.get();
-                })
-                .filter(Optional::isPresent)
-                .map(Optional::get)
-                .collect(Collectors.toList());
-
+        List<SQSBatchResponse.BatchItemFailure> batchItemFailures = ParallelBatchProcessor.process(
+                event.getRecords(), record -> processBatchItem(record, context));
         return SQSBatchResponse.builder().withBatchItemFailures(batchItemFailures).build();
     }
 
@@ -144,26 +118,8 @@ public class SqsBatchMessageHandler<M> implements BatchMessageHandler<SQSEvent, 
                     "FIFO queues are not supported in parallel mode, use the processBatch method instead");
         }
 
-        MultiThreadMDC multiThreadMDC = new MultiThreadMDC();
-        Object capturedSubsegment = XRayTraceEntityPropagator.captureTraceEntity();
-
-        List<CompletableFuture<Optional<SQSBatchResponse.BatchItemFailure>>> futures = event.getRecords().stream()
-                .map(eventRecord -> CompletableFuture.supplyAsync(() -> {
-                    AtomicReference<Optional<SQSBatchResponse.BatchItemFailure>> result = new AtomicReference<>();
-                    XRayTraceEntityPropagator.runWithEntity(capturedSubsegment, () -> {
-                        multiThreadMDC.copyMDCToThread(Thread.currentThread().getName());
-                        try {
-                            result.set(processBatchItem(eventRecord, context));
-                        } finally {
-                            multiThreadMDC.removeThread(Thread.currentThread().getName());
-                        }
-                    });
-                    return result.get();
-                }, executor))
-                .toList();
-        List<SQSBatchResponse.BatchItemFailure> batchItemFailures = futures.stream().map(
-                CompletableFuture::join).filter(Optional::isPresent).map(Optional::get).toList();
-
+        List<SQSBatchResponse.BatchItemFailure> batchItemFailures = ParallelBatchProcessor.process(
+                event.getRecords(), record -> processBatchItem(record, context), executor);
         return SQSBatchResponse.builder().withBatchItemFailures(batchItemFailures).build();
     }
 
