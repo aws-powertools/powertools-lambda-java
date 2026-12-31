@@ -988,9 +988,9 @@ By using **`withPayloadValidationJMESPath("amount")`**, we prevent this potentia
 
 If you want to enforce that an idempotency key is required, you can set **`ThrowOnNoIdempotencyKey`** to `true`.
 
-This means that we will throw **`IdempotencyKeyException`** if the evaluation of **`EventKeyJMESPath`** is `null`.
+This means that we will throw **`IdempotencyKeyException`** if the evaluation of **`EventKeyJMESPath`** is `null` or an empty string (`""`). A list or object whose elements are all `null` or empty strings is also considered missing.
 
-When set to `false` (the default), if the idempotency key is null, then the data is not persisted in the store.
+When set to `false` (the default), if the idempotency key is missing, then the data is not persisted in the store.
 
 === "@Idempotent annotation"
 
