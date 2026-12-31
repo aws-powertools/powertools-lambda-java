@@ -176,8 +176,8 @@ class DdbBatchProcessorTest {
         List<String> failedSequences = List.of(
                 event.getRecords().get(0).getDynamodb().getSequenceNumber(),
                 event.getRecords().get(2).getDynamodb().getSequenceNumber());
-        BiConsumer<DynamodbEvent.DynamodbStreamRecord, Context> messageHandler = (record, ctx) -> {
-            if (failedSequences.contains(record.getDynamodb().getSequenceNumber())) {
+        BiConsumer<DynamodbEvent.DynamodbStreamRecord, Context> messageHandler = (eventRecord, ctx) -> {
+            if (failedSequences.contains(eventRecord.getDynamodb().getSequenceNumber())) {
                 throw new IllegalStateException("Failed record");
             }
         };
