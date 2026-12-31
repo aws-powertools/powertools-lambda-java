@@ -74,14 +74,14 @@ public class KinesisStreamsBatchMessageHandler<M> implements BatchMessageHandler
     @Override
     public StreamsEventResponse processBatchInParallel(KinesisEvent event, Context context) {
         List<StreamsEventResponse.BatchItemFailure> batchItemFailures = ParallelBatchProcessor.process(
-                event.getRecords(), record -> processBatchItem(record, context));
+                event.getRecords(), eventRecord -> processBatchItem(eventRecord, context));
         return StreamsEventResponse.builder().withBatchItemFailures(batchItemFailures).build();
     }
 
     @Override
     public StreamsEventResponse processBatchInParallel(KinesisEvent event, Context context, Executor executor) {
         List<StreamsEventResponse.BatchItemFailure> batchItemFailures = ParallelBatchProcessor.process(
-                event.getRecords(), record -> processBatchItem(record, context), executor);
+                event.getRecords(), eventRecord -> processBatchItem(eventRecord, context), executor);
         return StreamsEventResponse.builder().withBatchItemFailures(batchItemFailures).build();
     }
 

@@ -44,7 +44,7 @@ final class ParallelBatchProcessor {
         Function<T, Optional<F>> task = withContext(processItem);
         // Submit every record before joining so that a slow record does not block later submissions.
         List<CompletableFuture<Optional<F>>> futures = records.stream()
-                .map(record -> CompletableFuture.supplyAsync(() -> task.apply(record), executor))
+                .map(eventRecord -> CompletableFuture.supplyAsync(() -> task.apply(eventRecord), executor))
                 .toList();
 
         return futures.stream()
@@ -57,13 +57,13 @@ final class ParallelBatchProcessor {
         MultiThreadMDC multiThreadMDC = new MultiThreadMDC();
         Object traceEntity = XRayTraceEntityPropagator.captureTraceEntity();
 
-        return record -> {
+        return eventRecord -> {
             AtomicReference<R> result = new AtomicReference<>();
             XRayTraceEntityPropagator.runWithEntity(traceEntity, () -> {
                 String threadName = Thread.currentThread().getName();
                 multiThreadMDC.copyMDCToThread(threadName);
                 try {
-                    result.set(processItem.apply(record));
+                    result.set(processItem.apply(eventRecord));
                 } finally {
                     multiThreadMDC.removeThread(threadName);
                 }

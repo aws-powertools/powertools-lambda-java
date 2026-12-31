@@ -107,7 +107,7 @@ public class SqsBatchMessageHandler<M> implements BatchMessageHandler<SQSEvent, 
         }
 
         List<SQSBatchResponse.BatchItemFailure> batchItemFailures = ParallelBatchProcessor.process(
-                event.getRecords(), record -> processBatchItem(record, context));
+                event.getRecords(), eventRecord -> processBatchItem(eventRecord, context));
         return SQSBatchResponse.builder().withBatchItemFailures(batchItemFailures).build();
     }
 
@@ -119,7 +119,7 @@ public class SqsBatchMessageHandler<M> implements BatchMessageHandler<SQSEvent, 
         }
 
         List<SQSBatchResponse.BatchItemFailure> batchItemFailures = ParallelBatchProcessor.process(
-                event.getRecords(), record -> processBatchItem(record, context), executor);
+                event.getRecords(), eventRecord -> processBatchItem(eventRecord, context), executor);
         return SQSBatchResponse.builder().withBatchItemFailures(batchItemFailures).build();
     }
 
