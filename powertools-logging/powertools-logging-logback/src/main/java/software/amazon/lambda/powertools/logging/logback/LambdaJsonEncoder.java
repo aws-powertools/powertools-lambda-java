@@ -44,11 +44,13 @@ public class LambdaJsonEncoder extends EncoderBase<ILoggingEvent> {
     protected static final String EXCEPTION_CLASS_ATTR_NAME = "name";
     protected static final String EXCEPTION_STACK_ATTR_NAME = "stack";
     protected static final String EXCEPTION_ATTR_NAME = "error";
+    private static final String DEFAULT_TIMESTAMP_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
 
     private final ThrowableProxyConverter throwableProxyConverter = new ThrowableProxyConverter();
     protected ThrowableHandlingConverter throwableConverter = null;
-    protected String timestampFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
+    protected String timestampFormat = DEFAULT_TIMESTAMP_FORMAT;
     protected String timestampFormatTimezoneId = null;
+    private boolean timestampFormatConfigured = false;
     private boolean includeThreadInfo = false;
     private boolean includePowertoolsInfo = true;
 
@@ -90,7 +92,7 @@ public class LambdaJsonEncoder extends EncoderBase<ILoggingEvent> {
 
             serializer.writeRaw(',');
             serializeTimestamp(serializer, event.getTimeStamp(),
-                    timestampFormat, timestampFormatTimezoneId, TIMESTAMP_ATTR_NAME);
+                    timestampFormat, getTimestampTimezoneId(), TIMESTAMP_ATTR_NAME);
 
             serializer.writeEndObject();
             serializer.writeRaw('\n');
@@ -98,6 +100,15 @@ public class LambdaJsonEncoder extends EncoderBase<ILoggingEvent> {
             System.err.printf("Failed to encode log event, error: %s.%n", e.getMessage());
         }
         return builder.toString().getBytes(UTF_8);
+    }
+
+    private String getTimestampTimezoneId() {
+        if (timestampFormatTimezoneId == null && !timestampFormatConfigured
+                && DEFAULT_TIMESTAMP_FORMAT.equals(timestampFormat)) {
+            // The built-in format has a literal UTC designator, not a timezone offset.
+            return "UTC";
+        }
+        return timestampFormatTimezoneId;
     }
 
     private Map<String, String> getKeyValuePairs(ILoggingEvent event) {
@@ -157,6 +168,8 @@ public class LambdaJsonEncoder extends EncoderBase<ILoggingEvent> {
 
     /**
      * Specify the format of the timestamp (default is <b>yyyy-MM-dd'T'HH:mm:ss.SSS'Z'</b>).
+     * By default timestamps use UTC. Setting a format uses the system default timezone unless
+     * {@link #setTimestampFormatTimezoneId(String)} is also configured.
      * Note that if you use the Lambda Advanced Logging Configuration, you should keep the default format.
      * <br/>
      * <pre>{@code
@@ -169,10 +182,12 @@ public class LambdaJsonEncoder extends EncoderBase<ILoggingEvent> {
      */
     public void setTimestampFormat(String timestampFormat) {
         this.timestampFormat = timestampFormat;
+        this.timestampFormatConfigured = true;
     }
 
     /**
-     * Specify the format of the time zone id for timestamp (default is <b>null</b>, no timezone):
+     * Specify the time zone id for timestamp (default is <b>null</b>: UTC for the built-in format,
+     * or the system default timezone when a timestamp format is explicitly configured):
      * <br/>
      * <pre>{@code
      *     <encoder class="software.amazon.lambda.powertools.logging.logback.LambdaJsonEncoder">
