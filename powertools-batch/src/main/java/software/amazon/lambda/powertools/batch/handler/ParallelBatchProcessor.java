@@ -14,13 +14,13 @@
 
 package software.amazon.lambda.powertools.batch.handler;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import software.amazon.lambda.powertools.batch.internal.MultiThreadMDC;
 import software.amazon.lambda.powertools.batch.internal.XRayTraceEntityPropagator;
@@ -34,10 +34,12 @@ final class ParallelBatchProcessor {
     }
 
     static <T, F> List<F> process(List<T> records, Function<T, Optional<F>> processItem) {
-        return records.parallelStream()
+        List<F> failures = records.parallelStream()
                 .map(withContext(processItem))
                 .flatMap(Optional::stream)
-                .collect(Collectors.toList());
+                .toList();
+        // ValidationAspect appends SQS and Kinesis validation failures to the response.
+        return new ArrayList<>(failures);
     }
 
     static <T, F> List<F> process(List<T> records, Function<T, Optional<F>> processItem, Executor executor) {
