@@ -15,6 +15,7 @@
 package software.amazon.lambda.powertools.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.SQSBatchResponse;
@@ -173,6 +174,19 @@ class SQSBatchProcessorTest {
         SQSBatchResponse.BatchItemFailure batchItemFailure = sqsBatchResponse.getBatchItemFailures().get(0);
         assertThat(batchItemFailure.getItemIdentifier()).isEqualTo("e9144555-9a4f-4ec3-99a0-34ce359b4b54");
         assertThat(threadList).hasSizeGreaterThan(1);
+    }
+
+    @ParameterizedTest
+    @Event(value = "sqs_fifo_event.json", type = SQSEvent.class)
+    void parallelBatchProcessingRejectsFifoWithAndWithoutExecutor(SQSEvent event) {
+        BatchMessageHandler<SQSEvent, SQSBatchResponse> handler = new BatchMessageHandlerBuilder()
+                .withSqsBatchHandler()
+                .buildWithRawMessageHandler(this::processMessageSucceeds);
+
+        assertThatThrownBy(() -> handler.processBatchInParallel(event, context))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> handler.processBatchInParallel(event, context, Runnable::run))
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 
     @ParameterizedTest

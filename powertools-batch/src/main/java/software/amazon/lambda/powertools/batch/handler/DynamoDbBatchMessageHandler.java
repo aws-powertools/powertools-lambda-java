@@ -16,9 +16,7 @@ package software.amazon.lambda.powertools.batch.handler;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -29,9 +27,6 @@ import org.slf4j.LoggerFactory;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.DynamodbEvent;
 import com.amazonaws.services.lambda.runtime.events.StreamsEventResponse;
-
-import software.amazon.lambda.powertools.batch.internal.MultiThreadMDC;
-import software.amazon.lambda.powertools.batch.internal.XRayTraceEntityPropagator;
 
 /**
  * A batch message processor for DynamoDB Streams batches.
@@ -67,53 +62,15 @@ public class DynamoDbBatchMessageHandler implements BatchMessageHandler<Dynamodb
 
     @Override
     public StreamsEventResponse processBatchInParallel(DynamodbEvent event, Context context) {
-        MultiThreadMDC multiThreadMDC = new MultiThreadMDC();
-        Object capturedSubsegment = XRayTraceEntityPropagator.captureTraceEntity();
-
-        List<StreamsEventResponse.BatchItemFailure> batchItemFailures = event.getRecords()
-                .parallelStream() // Parallel processing
-                .map(eventRecord -> {
-                    AtomicReference<Optional<StreamsEventResponse.BatchItemFailure>> result = new AtomicReference<>();
-
-                    XRayTraceEntityPropagator.runWithEntity(capturedSubsegment, () -> {
-                        multiThreadMDC.copyMDCToThread(Thread.currentThread().getName());
-                        try {
-                            result.set(processBatchItem(eventRecord, context));
-                        } finally {
-                            multiThreadMDC.removeThread(Thread.currentThread().getName());
-                        }
-                    });
-
-                    return result.get();
-                })
-                .filter(Optional::isPresent)
-                .map(Optional::get)
-                .collect(Collectors.toList());
-
+        List<StreamsEventResponse.BatchItemFailure> batchItemFailures = ParallelBatchProcessor.process(
+                event.getRecords(), eventRecord -> processBatchItem(eventRecord, context));
         return StreamsEventResponse.builder().withBatchItemFailures(batchItemFailures).build();
     }
 
     @Override
     public StreamsEventResponse processBatchInParallel(DynamodbEvent event, Context context, Executor executor) {
-        MultiThreadMDC multiThreadMDC = new MultiThreadMDC();
-        Object capturedSubsegment = XRayTraceEntityPropagator.captureTraceEntity();
-
-        List<CompletableFuture<Optional<StreamsEventResponse.BatchItemFailure>>> futures = event.getRecords().stream()
-                .map(eventRecord -> CompletableFuture.supplyAsync(() -> {
-                    AtomicReference<Optional<StreamsEventResponse.BatchItemFailure>> result = new AtomicReference<>();
-                    XRayTraceEntityPropagator.runWithEntity(capturedSubsegment, () -> {
-                        multiThreadMDC.copyMDCToThread(Thread.currentThread().getName());
-                        try {
-                            result.set(processBatchItem(eventRecord, context));
-                        } finally {
-                            multiThreadMDC.removeThread(Thread.currentThread().getName());
-                        }
-                    });
-                    return result.get();
-                }, executor))
-                .toList();
-        List<StreamsEventResponse.BatchItemFailure> batchItemFailures = futures.stream().map(
-                CompletableFuture::join).filter(Optional::isPresent).map(Optional::get).toList();
+        List<StreamsEventResponse.BatchItemFailure> batchItemFailures = ParallelBatchProcessor.process(
+                event.getRecords(), eventRecord -> processBatchItem(eventRecord, context), executor);
         return StreamsEventResponse.builder().withBatchItemFailures(batchItemFailures).build();
     }
 

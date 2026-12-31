@@ -15,6 +15,7 @@
 package software.amazon.lambda.powertools.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.KinesisEvent;
@@ -28,6 +29,7 @@ import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 
@@ -248,6 +250,18 @@ class KinesisBatchProcessorTest {
         StreamsEventResponse.BatchItemFailure batchItemFailure = kinesisBatchResponse.getBatchItemFailures().get(0);
         assertThat(batchItemFailure.getItemIdentifier()).isEqualTo(
                 "49545115243490985018280067714973144582180062593244200961");
+    }
+
+    @ParameterizedTest
+    @Event(value = "kinesis_event.json", type = KinesisEvent.class)
+    void parallelBatchProcessingPropagatesExecutorRejection(KinesisEvent event) {
+        RejectedExecutionException rejection = new RejectedExecutionException("Executor saturated");
+        Executor executor = task -> {
+            throw rejection;
+        };
+
+        assertThatThrownBy(() -> testParallelBatchExecution(event, this::processMessageSucceeds, executor))
+                .isSameAs(rejection);
     }
 
     @ParameterizedTest
