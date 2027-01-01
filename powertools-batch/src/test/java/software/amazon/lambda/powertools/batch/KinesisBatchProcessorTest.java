@@ -312,4 +312,24 @@ class KinesisBatchProcessorTest {
                 KinesisEvent.Record::getSequenceNumber).toList();
         assertThat(batchItemFailureIds).containsExactlyInAnyOrderElementsOf(sequenceNumbers);
     }
+
+    @ParameterizedTest
+    @Event(value = "kinesis_event.json", type = KinesisEvent.class)
+    void parallelBatchProcessingWithExecutorReturnsMutableBatchItemFailures(KinesisEvent event) {
+        // Arrange
+        StreamsEventResponse.BatchItemFailure additionalFailure = StreamsEventResponse.BatchItemFailure.builder()
+                .withItemIdentifier("additional-failure")
+                .build();
+
+        // Act
+        StreamsEventResponse responseWithoutFailures = testParallelBatchExecution(event, (eventRecord, ctx) -> {
+        }, Runnable::run);
+        StreamsEventResponse responseWithFailure = testParallelBatchExecution(event, this::processMessageFailsForFixedMessage, Runnable::run);
+        responseWithoutFailures.getBatchItemFailures().add(additionalFailure);
+        responseWithFailure.getBatchItemFailures().add(additionalFailure);
+
+        // Assert
+        assertThat(responseWithoutFailures.getBatchItemFailures()).containsExactly(additionalFailure);
+        assertThat(responseWithFailure.getBatchItemFailures()).hasSize(2).endsWith(additionalFailure);
+    }
 }

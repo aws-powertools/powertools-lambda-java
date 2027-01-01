@@ -319,4 +319,24 @@ class SQSBatchProcessorTest {
         List<String> messageIds = event.getRecords().stream().map(SQSEvent.SQSMessage::getMessageId).toList();
         assertThat(batchItemFailureIds).containsExactlyInAnyOrderElementsOf(messageIds);
     }
+
+    @ParameterizedTest
+    @Event(value = "sqs_event.json", type = SQSEvent.class)
+    void parallelBatchProcessingWithExecutorReturnsMutableBatchItemFailures(SQSEvent event) {
+        // Arrange
+        SQSBatchResponse.BatchItemFailure additionalFailure = SQSBatchResponse.BatchItemFailure.builder()
+                .withItemIdentifier("additional-failure")
+                .build();
+
+        // Act
+        SQSBatchResponse responseWithoutFailures = testParallelBatchExecution(event, (eventRecord, ctx) -> {
+        }, Runnable::run);
+        SQSBatchResponse responseWithFailure = testParallelBatchExecution(event, this::processMessageFailsForFixedMessage, Runnable::run);
+        responseWithoutFailures.getBatchItemFailures().add(additionalFailure);
+        responseWithFailure.getBatchItemFailures().add(additionalFailure);
+
+        // Assert
+        assertThat(responseWithoutFailures.getBatchItemFailures()).containsExactly(additionalFailure);
+        assertThat(responseWithFailure.getBatchItemFailures()).hasSize(2).endsWith(additionalFailure);
+    }
 }
