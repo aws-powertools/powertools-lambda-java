@@ -289,4 +289,24 @@ class DdbBatchProcessorTest {
                 .map(StreamRecord::getSequenceNumber).toList();
         assertThat(batchItemFailureIds).containsExactlyInAnyOrderElementsOf(sequenceNumbers);
     }
+
+    @ParameterizedTest
+    @Event(value = "dynamo_event.json", type = DynamodbEvent.class)
+    void parallelBatchProcessingWithExecutorReturnsMutableBatchItemFailures(DynamodbEvent event) {
+        // Arrange
+        StreamsEventResponse.BatchItemFailure additionalFailure = StreamsEventResponse.BatchItemFailure.builder()
+                .withItemIdentifier("additional-failure")
+                .build();
+
+        // Act
+        StreamsEventResponse responseWithoutFailures = testParallelBatchExecution(event, (eventRecord, ctx) -> {
+        }, Runnable::run);
+        StreamsEventResponse responseWithFailure = testParallelBatchExecution(event, this::processMessageFailsForFixedMessage, Runnable::run);
+        responseWithoutFailures.getBatchItemFailures().add(additionalFailure);
+        responseWithFailure.getBatchItemFailures().add(additionalFailure);
+
+        // Assert
+        assertThat(responseWithoutFailures.getBatchItemFailures()).containsExactly(additionalFailure);
+        assertThat(responseWithFailure.getBatchItemFailures()).hasSize(2).endsWith(additionalFailure);
+    }
 }

@@ -21,6 +21,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import software.amazon.lambda.powertools.batch.internal.MultiThreadMDC;
 import software.amazon.lambda.powertools.batch.internal.XRayTraceEntityPropagator;
@@ -34,12 +36,7 @@ final class ParallelBatchProcessor {
     }
 
     static <T, F> List<F> process(List<T> records, Function<T, Optional<F>> processItem) {
-        List<F> failures = records.parallelStream()
-                .map(withContext(processItem))
-                .flatMap(Optional::stream)
-                .toList();
-        // ValidationAspect appends SQS and Kinesis validation failures to the response.
-        return new ArrayList<>(failures);
+        return collectFailures(records.parallelStream().map(withContext(processItem)));
     }
 
     static <T, F> List<F> process(List<T> records, Function<T, Optional<F>> processItem, Executor executor) {
@@ -49,10 +46,12 @@ final class ParallelBatchProcessor {
                 .map(eventRecord -> CompletableFuture.supplyAsync(() -> task.apply(eventRecord), executor))
                 .toList();
 
-        return futures.stream()
-                .map(CompletableFuture::join)
-                .flatMap(Optional::stream)
-                .toList();
+        return collectFailures(futures.stream().map(CompletableFuture::join));
+    }
+
+    private static <F> List<F> collectFailures(Stream<Optional<F>> results) {
+        // The list must be mutable: ValidationAspect appends SQS and Kinesis validation failures to the response.
+        return results.flatMap(Optional::stream).collect(Collectors.toCollection(ArrayList::new));
     }
 
     private static <T, R> Function<T, R> withContext(Function<T, R> processItem) {
