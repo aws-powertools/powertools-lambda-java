@@ -44,6 +44,8 @@ public class LambdaJsonEncoder extends EncoderBase<ILoggingEvent> {
     protected static final String EXCEPTION_CLASS_ATTR_NAME = "name";
     protected static final String EXCEPTION_STACK_ATTR_NAME = "stack";
     protected static final String EXCEPTION_ATTR_NAME = "error";
+    private static final Set<String> ENCODER_FIELD_NAMES = Set.of(LEVEL_ATTR_NAME, FORMATTED_MESSAGE_ATTR_NAME,
+            TIMESTAMP_ATTR_NAME, EXCEPTION_ATTR_NAME);
 
     private final ThrowableProxyConverter throwableProxyConverter = new ThrowableProxyConverter();
     protected ThrowableHandlingConverter throwableConverter = null;
@@ -80,6 +82,8 @@ public class LambdaJsonEncoder extends EncoderBase<ILoggingEvent> {
 
             TreeMap<String, String> sortedMap = new TreeMap<>(event.getMDCPropertyMap());
             sortedMap.putAll(getKeyValuePairs(event));
+            // These fields belong to the encoder, not MDC or fluent key-value entries.
+            sortedMap.keySet().removeAll(ENCODER_FIELD_NAMES);
             serializePowertools(sortedMap, serializer);
 
             serializeMDCEntries(sortedMap, serializer);
