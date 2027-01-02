@@ -16,6 +16,8 @@ package software.amazon.lambda.powertools.validation;
 
 import com.amazonaws.services.lambda.runtime.serialization.PojoSerializer;
 import com.amazonaws.services.lambda.runtime.serialization.events.LambdaEventSerializers;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeType;
@@ -175,14 +177,27 @@ public final class ValidationUtils {
      * @throws ValidationException if validation fails
      */
     public static void validate(Map<String, Object> map, Schema jsonSchema) throws ValidationException {
-        JsonNode jsonNode;
+        validate(toJsonNode(map), jsonSchema);
+    }
+
+    /**
+     * Validate the detail of an EventBridge event, keeping error locations relative to that detail.
+     *
+     * @param detail     the detail map from the event
+     * @param jsonSchema the schema for the detail
+     * @throws ValidationException if validation fails
+     */
+    public static void validateEventBridgeDetail(Map<String, Object> detail, Schema jsonSchema)
+            throws ValidationException {
+        validateNode(toJsonNode(detail), jsonSchema, "detail");
+    }
+
+    private static JsonNode toJsonNode(Map<String, Object> map) {
         try {
-            jsonNode = ValidationConfig.get().getObjectMapper().valueToTree(map);
+            return ValidationConfig.get().getObjectMapper().valueToTree(map);
         } catch (Exception e) {
             throw new ValidationException("Map <" + map + "> cannot be converted to json for validation", e);
         }
-
-        validate(jsonNode, jsonSchema);
     }
 
     /**
@@ -206,12 +221,16 @@ public final class ValidationUtils {
      * @throws ValidationException if validation fails
      */
     public static void validate(JsonNode jsonNode, Schema jsonSchema) throws ValidationException {
+        validateNode(jsonNode, jsonSchema, null);
+    }
+
+    private static void validateNode(JsonNode jsonNode, Schema jsonSchema, String validatedPath) {
         List<Error> validationMessages = jsonSchema.validate(jsonNode);
         if (!validationMessages.isEmpty()) {
             String message;
             try {
                 message = ValidationConfig.get().getObjectMapper()
-                        .writeValueAsString(new ValidationErrors(validationMessages));
+                        .writeValueAsString(new ValidationErrors(validationMessages, validatedPath));
             } catch (JsonProcessingException e) {
                 message = validationMessages.stream().map(Error::toString)
                         .collect(Collectors.joining(", "));
@@ -287,8 +306,13 @@ public final class ValidationUtils {
 
         private final List<Error> errors;
 
-        private ValidationErrors(List<Error> errors) {
+        @JsonProperty("validatedPath")
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private final String validatedPath;
+
+        private ValidationErrors(List<Error> errors, String validatedPath) {
             this.errors = errors;
+            this.validatedPath = validatedPath;
         }
 
         public List<Error> getValidationErrors() {
