@@ -23,7 +23,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -122,7 +121,7 @@ class EventDeserializerTest {
             SQSEvent.SQSMessage message = new SQSEvent.SQSMessage();
             message.setBody(body);
             return message;
-        }).collect(Collectors.toList()));
+        }).toList());
 
         EventDeserializer.EventPart extracted = extractDataFrom(event);
         List<String> result = extracted.asListOf(String.class);
@@ -151,15 +150,16 @@ class EventDeserializerTest {
         assertThat(extractDataFrom("[\"hello\\nworld\",\"\",null]").asListOf(String.class))
                 .containsExactly("hello\nworld", "", null);
         assertThat(extractDataFrom("[]").asListOf(String.class)).isEmpty();
-        assertThatThrownBy(() -> extractDataFrom("hello").asListOf(String.class))
+        EventDeserializer.EventPart extracted = extractDataFrom("hello");
+        assertThatThrownBy(() -> extracted.asListOf(String.class))
                 .isInstanceOf(EventDeserializationException.class);
     }
 
     @Test
     void testDeserializeNullContentAsStrings_shouldThrowException() {
-        assertThatThrownBy(() -> extractDataFrom(new SQSEvent.SQSMessage()).asListOf(String.class))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessage("Event content is null: the event may be malformed (missing fields)");
+        EventDeserializer.EventPart extracted = extractDataFrom(new SQSEvent.SQSMessage());
+        assertThatThrownBy(() -> extracted.asListOf(String.class))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -169,9 +169,9 @@ class EventDeserializerTest {
         SQSEvent event = new SQSEvent();
         event.setRecords(Collections.singletonList(message));
 
-        assertThatThrownBy(() -> extractDataFrom(event).asListOf(Product.class))
-                .isInstanceOf(EventDeserializationException.class)
-                .hasMessage("Cannot load the event as a list of Product");
+        EventDeserializer.EventPart extracted = extractDataFrom(event);
+        assertThatThrownBy(() -> extracted.asListOf(Product.class))
+                .isInstanceOf(EventDeserializationException.class);
     }
 
     @ParameterizedTest

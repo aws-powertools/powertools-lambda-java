@@ -259,19 +259,20 @@ public class EventDeserializer {
                                     ", consider using 'as' instead", e);
                 }
             } else {
-                return contentList.stream().map(s ->
-                {
-                    if (clazz == String.class) {
-                        // Preserve raw messages while retaining an independent result list.
-                        return clazz.cast(s);
-                    }
-                    try {
-                        return s == null ? null : JsonConfig.get().getObjectMapper().reader().readValue(s, clazz);
-                    } catch (IOException e) {
-                        throw new EventDeserializationException(
-                                "Cannot load the event as a list of " + clazz.getSimpleName(), e);
-                    }
-                }).collect(Collectors.toList());
+                return contentList.stream().map(s -> deserializeMessage(s, clazz)).collect(Collectors.toList());
+            }
+        }
+
+        private static <T> T deserializeMessage(String message, Class<T> clazz) {
+            if (clazz == String.class) {
+                // Preserve raw messages while retaining an independent result list.
+                return clazz.cast(message);
+            }
+            try {
+                return message == null ? null : JsonConfig.get().getObjectMapper().reader().readValue(message, clazz);
+            } catch (IOException e) {
+                throw new EventDeserializationException(
+                        "Cannot load the event as a list of " + clazz.getSimpleName(), e);
             }
         }
     }
