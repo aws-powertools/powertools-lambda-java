@@ -1672,6 +1672,24 @@ If you need to customize format and timezone, you can change use the following:
     </encoder>
 ```
 
+#### Pretty-printing for local development
+
+`LambdaJsonEncoder` can indent JSON output on multiple lines while preserving its fields, values, and field order.
+Output remains compact by default. Set the `POWERTOOLS_DEV` environment variable to `true` to enable indentation by default,
+or configure it explicitly in _logback.xml_:
+
+```xml
+    <encoder class="software.amazon.lambda.powertools.logging.logback.LambdaJsonEncoder">
+        <prettyPrint>true</prettyPrint>
+    </encoder>
+```
+
+An explicit `<prettyPrint>false</prettyPrint>` keeps output compact even when `POWERTOOLS_DEV=true`.
+This option applies only to `LambdaJsonEncoder`, not the ECS encoder or Log4j2.
+
+???+ warning "Use only for local development"
+    Do not enable pretty-printing in Lambda: CloudWatch Logs splits multi-line output into separate log events.
+
 ## Elastic Common Schema (ECS) Support
 
 Utility also supports [Elastic Common Schema(ECS)](https://www.elastic.co/guide/en/ecs/current/ecs-reference.html){target="_blank"} format.
