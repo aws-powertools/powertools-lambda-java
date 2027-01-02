@@ -111,7 +111,7 @@ Visit the AWS documentation for a complete explanation for [Amazon CloudWatch co
 
 ## Getting started
 
-Metrics has three global settings that will be used across all metrics emitted. Use your application or main service as the metric namespace to easily group all metrics:
+Metrics has the following global settings that will be used across all metrics emitted. Use your application or main service as the metric namespace to easily group all metrics:
 
 | Setting              | Description                                                                     | Environment variable               | Decorator parameter |
 | -------------------- | ------------------------------------------------------------------------------- | ---------------------------------- | ------------------- |
@@ -119,10 +119,13 @@ Metrics has three global settings that will be used across all metrics emitted. 
 | **Service**          | Optionally, sets **service** metric dimension across all metrics e.g. `payment` | `POWERTOOLS_SERVICE_NAME`          | `service`           |
 | **Function name**    | Function name used as dimension for the cold start metric                       | `POWERTOOLS_METRICS_FUNCTION_NAME` | `functionName`      |
 | **Disable Metrics**  | Optionally, disables all metrics flushing                                       | `POWERTOOLS_METRICS_DISABLED`      | N/A                 |
+| **Warn on dimension overwrite** | Optionally, warns once per dimension key per execution environment when `addDimension` replaces a different value | `POWERTOOLS_METRICS_WARN_ON_DIMENSION_OVERWRITE` | N/A |
 
 !!! tip "Use your application or main service as the metric namespace to easily group all metrics"
 
 !!! info "`POWERTOOLS_METRICS_DISABLED` will not disable default metrics created by AWS services."
+
+Set `POWERTOOLS_METRICS_WARN_ON_DIMENSION_OVERWRITE=true` to diagnose dimensions added with the same key but a different value, including overrides of default dimensions. This setting is disabled by default. Setting the same value again does not warn. Warnings contain only the dimension key, not its values, and do not change the final EMF output or last-write-wins behavior. Each key warns at most once across metrics instances and flushes in an execution environment.
 
 ### Order of Precedence of `Metrics` configuration
 

@@ -20,6 +20,8 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
@@ -45,9 +47,12 @@ public class EmfMetricsLogger implements Metrics {
     private static final Logger LOGGER = LoggerFactory.getLogger(EmfMetricsLogger.class);
     private static final String COLD_START_METRIC = "ColdStart";
     private static final String METRICS_DISABLED_ENV_VAR = "POWERTOOLS_METRICS_DISABLED";
+    private static final String WARN_ON_DIMENSION_OVERWRITE_ENV_VAR =
+            "POWERTOOLS_METRICS_WARN_ON_DIMENSION_OVERWRITE";
 
     private final software.amazon.cloudwatchlogs.emf.logger.MetricsLogger emfLogger;
     private final EnvironmentProvider environmentProvider;
+    private final Map<String, String> dimensionValues;
     private final AtomicBoolean raiseOnEmptyMetrics = new AtomicBoolean(false);
     private String namespace;
     private Map<String, String> defaultDimensions = new HashMap<>();
@@ -58,6 +63,11 @@ public class EmfMetricsLogger implements Metrics {
         this.emfLogger = new software.amazon.cloudwatchlogs.emf.logger.MetricsLogger(environmentProvider,
                 metricsContext);
         this.environmentProvider = environmentProvider;
+        this.dimensionValues = "true".equalsIgnoreCase(System.getenv(WARN_ON_DIMENSION_OVERWRITE_ENV_VAR))
+                ? new HashMap<>() : null;
+        if (dimensionValues != null) {
+            metricsContext.getDimensions().forEach(dimensions -> rememberDimensions(dimensions, false));
+        }
     }
 
     @Override
@@ -84,6 +94,7 @@ public class EmfMetricsLogger implements Metrics {
         });
 
         emfLogger.putDimensions(emfDimensionSet);
+        rememberDimensions(emfDimensionSet, true);
     }
 
     @Override
@@ -110,6 +121,10 @@ public class EmfMetricsLogger implements Metrics {
         emfLogger.setDimensions(emfDimensionSet);
         // Store a copy of the default dimensions
         this.defaultDimensions = new LinkedHashMap<>(dimensions);
+        if (dimensionValues != null) {
+            dimensionValues.clear();
+            rememberDimensions(emfDimensionSet, false);
+        }
     }
 
     @Override
@@ -145,6 +160,9 @@ public class EmfMetricsLogger implements Metrics {
     public void clearDefaultDimensions() {
         emfLogger.resetDimensions(false);
         defaultDimensions.clear();
+        if (dimensionValues != null) {
+            dimensionValues.clear();
+        }
     }
 
     @Override
@@ -173,6 +191,9 @@ public class EmfMetricsLogger implements Metrics {
     private void clearCustomDimensions() {
         // Reset all dimensions in the EMF logger
         emfLogger.resetDimensions(false);
+        if (dimensionValues != null) {
+            dimensionValues.clear();
+        }
 
         // Re-apply default dimensions if they exist
         if (!defaultDimensions.isEmpty()) {
@@ -185,7 +206,28 @@ public class EmfMetricsLogger implements Metrics {
                 }
             });
             emfLogger.setDimensions(emfDimensionSet);
+            rememberDimensions(emfDimensionSet, false);
         }
+    }
+
+    private void rememberDimensions(DimensionSet dimensions, boolean warnOnOverwrite) {
+        if (dimensionValues == null) {
+            return;
+        }
+        // EMF replaces sets with identical keys and flattens overlapping sets in insertion order.
+        // Track only accepted dimensions, after updating EMF, without changing its dimension sets.
+        for (String key : dimensions.getDimensionKeys()) {
+            String value = dimensions.getDimensionValue(key);
+            String previousValue = dimensionValues.put(key, value);
+            if (warnOnOverwrite && previousValue != null && !previousValue.equals(value)
+                    && ReportedOverwrites.KEYS.add(key)) {
+                LOGGER.warn("Dimension \"{}\" has already been added. The previous value will be overwritten.", key);
+            }
+        }
+    }
+
+    private static class ReportedOverwrites {
+        private static final Set<String> KEYS = ConcurrentHashMap.newKeySet();
     }
 
     @Override
