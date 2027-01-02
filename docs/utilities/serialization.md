@@ -162,6 +162,15 @@ It can handle single elements like the body of an API Gateway event:
 
 It can also handle a collection of elements like the records of an SQS event:
 
+To retrieve raw messages instead of deserializing JSON, use
+`List<String> bodies = extractDataFrom(event).asListOf(String.class)`.
+For record collections such as SQS, this preserves each extracted body exactly, including plain text,
+empty strings, null bodies, and the quotes and escapes in JSON string literals, matching
+`extractDataFrom(message).as(String.class)` for non-null bodies. An empty record collection returns an empty list.
+Other target types, such as `Product.class`, continue to deserialize each message from JSON.
+When the extracted content is a single JSON array (rather than a collection of records),
+`asListOf(String.class)` still parses that array as JSON, decoding its string values.
+
 === "SQSHandler.java"
 
     ```java hl_lines="1 6 9" 

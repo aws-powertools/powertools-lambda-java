@@ -18,9 +18,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static software.amazon.lambda.powertools.utilities.EventDeserializer.extractDataFrom;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -108,6 +111,67 @@ class EventDeserializerTest {
         List<Product> products = extractDataFrom(event).asListOf(Product.class);
         assertThat(products).hasSize(2);
         assertProduct(products.get(0));
+    }
+
+    @Test
+    void testDeserializeSQSEventAsStrings_shouldPreserveRawBodies() {
+        List<String> bodies = Arrays.asList("hello", "world", "", null, "\"hello\\nworld\"",
+                "{\"id\":1234}", "[1,2]", "null");
+        SQSEvent event = new SQSEvent();
+        event.setRecords(bodies.stream().map(body -> {
+            SQSEvent.SQSMessage message = new SQSEvent.SQSMessage();
+            message.setBody(body);
+            return message;
+        }).collect(Collectors.toList()));
+
+        EventDeserializer.EventPart extracted = extractDataFrom(event);
+        List<String> result = extracted.asListOf(String.class);
+
+        assertThat(result).containsExactlyElementsOf(bodies);
+        for (int i = 0; i < bodies.size(); i++) {
+            if (bodies.get(i) != null) {
+                assertThat(result.get(i)).isEqualTo(extractDataFrom(event.getRecords().get(i)).as(String.class));
+            }
+        }
+        result.clear();
+        assertThat(extracted.asListOf(String.class)).containsExactlyElementsOf(bodies);
+    }
+
+    @Test
+    void testDeserializeEmptySQSEventAsList_shouldReturnEmptyList() {
+        SQSEvent event = new SQSEvent();
+        event.setRecords(Collections.emptyList());
+
+        assertThat(extractDataFrom(event).asListOf(String.class)).isEmpty();
+        assertThat(extractDataFrom(event).asListOf(Product.class)).isEmpty();
+    }
+
+    @Test
+    void testDeserializeStringArrayAsStrings_shouldParseJson() {
+        assertThat(extractDataFrom("[\"hello\\nworld\",\"\",null]").asListOf(String.class))
+                .containsExactly("hello\nworld", "", null);
+        assertThat(extractDataFrom("[]").asListOf(String.class)).isEmpty();
+        assertThatThrownBy(() -> extractDataFrom("hello").asListOf(String.class))
+                .isInstanceOf(EventDeserializationException.class);
+    }
+
+    @Test
+    void testDeserializeNullContentAsStrings_shouldThrowException() {
+        assertThatThrownBy(() -> extractDataFrom(new SQSEvent.SQSMessage()).asListOf(String.class))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Event content is null: the event may be malformed (missing fields)");
+    }
+
+    @Test
+    void testDeserializePlainTextSQSEventAsProducts_shouldThrowException() {
+        SQSEvent.SQSMessage message = new SQSEvent.SQSMessage();
+        message.setBody("hello");
+        SQSEvent event = new SQSEvent();
+        event.setRecords(Collections.singletonList(message));
+
+        assertThatThrownBy(() -> extractDataFrom(event).asListOf(Product.class))
+                .isInstanceOf(EventDeserializationException.class)
+                .hasMessage("Cannot load the event as a list of Product");
     }
 
     @ParameterizedTest

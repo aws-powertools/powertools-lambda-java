@@ -233,6 +233,8 @@ public class EventDeserializer {
 
         /**
          * Deserialize this part of event from JSON to a list of objects of type T
+         * For events containing multiple records, String targets return the extracted messages unchanged,
+         * including null messages. A single content string containing a JSON array is still parsed as JSON.
          *
          * @param clazz the target type for deserialization
          * @param <T>   type of object to return
@@ -259,6 +261,10 @@ public class EventDeserializer {
             } else {
                 return contentList.stream().map(s ->
                 {
+                    if (clazz == String.class) {
+                        // Preserve raw messages while retaining an independent result list.
+                        return clazz.cast(s);
+                    }
                     try {
                         return s == null ? null : JsonConfig.get().getObjectMapper().reader().readValue(s, clazz);
                     } catch (IOException e) {
