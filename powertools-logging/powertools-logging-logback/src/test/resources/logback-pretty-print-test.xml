@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <appender name="FILE" class="ch.qos.logback.core.FileAppender">
+        <file>${outputFile}</file>
+        <encoder class="software.amazon.lambda.powertools.logging.logback.LambdaJsonEncoder">
+            <prettyPrint>${prettyPrint}</prettyPrint>
+        </encoder>
+    </appender>
+    <root level="INFO">
+        <appender-ref ref="FILE"/>
+    </root>
+</configuration>
